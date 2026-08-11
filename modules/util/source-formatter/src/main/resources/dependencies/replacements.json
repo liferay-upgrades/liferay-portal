@@ -6489,6 +6489,15 @@
 		"to": "addTag(null, param#0#, param#1#, param#2#)"
 	},
 	{
+		"from": "SitesUtil.setMergeFailCount",
+		"issueKey": "LPD-102039",
+		"newImports": [
+			"com.liferay.layout.set.prototype.helper.LayoutSetPrototypeHelper"
+		],
+		"newReference": "LayoutSetPrototypeHelper _layoutSetPrototypeHelper",
+		"to": "_layoutSetPrototypeHelper.setMergeFailCount"
+	},
+	{
 		"classNames": [
 			"CommerceOrderHttpHelper"
 		],
