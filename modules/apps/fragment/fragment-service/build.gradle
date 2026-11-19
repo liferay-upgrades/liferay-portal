@@ -51,6 +51,6 @@ dependencies {
 	testImplementation group: "com.damnhandy", name: "handy-uri-templates", version: "2.1.7"
 	testImplementation group: "com.github.everit-org.json-schema", name: "org.everit.json.schema", version: "1.11.1"
 	testImplementation group: "com.google.re2j", name: "re2j", version: "1.2"
+	testImplementation group: "com.liferay", name: "org.json", version: "20231013.LIFERAY-PATCHED-1"
 	testImplementation group: "joda-time", name: "joda-time", version: "2.12.1"
-	testImplementation group: "org.json", name: "json", version: "20231013"
 }
