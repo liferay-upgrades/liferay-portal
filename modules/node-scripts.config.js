@@ -10,7 +10,7 @@
  */
 
 module.exports = {
-	hash: '6f1fe54d27472833e7ffed23e089532da55ad56da961c18cc2b0d55455a9702b',
+	hash: 'a2809a7c65bb46cf044c1db08f4599e13a69e443bc5dc780d179ce53599e0d92',
 	imports: {
 		'@liferay/accessibility-menu-web': [],
 		'@liferay/accessibility-settings-state-web': [],
