@@ -28,7 +28,6 @@ import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
 import com.liferay.portal.kernel.theme.ThemeDisplay;
-import com.liferay.portal.kernel.util.FastDateFormatFactoryUtil;
 import com.liferay.portal.kernel.util.LocaleUtil;
 import com.liferay.portal.kernel.util.TimeZoneUtil;
 import com.liferay.portal.kernel.util.WebKeys;
@@ -37,8 +36,6 @@ import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 import com.liferay.portlet.test.MockLiferayPortletContext;
 
 import jakarta.portlet.Portlet;
-
-import java.text.Format;
 
 import java.util.Date;
 import java.util.Map;
@@ -135,12 +132,10 @@ public class CMSMigrationDisplayContextTest {
 				).toString(),
 				String.valueOf(jsonObject.getJSONArray("counts")));
 
-			Format dateTimeFormat = FastDateFormatFactoryUtil.getDateTime(
-				LocaleUtil.US, TimeZoneUtil.getDefault());
+			Date createDate = _completedBackgroundTask.getCreateDate();
 
 			Assert.assertEquals(
-				dateTimeFormat.format(_completedBackgroundTask.getCreateDate()),
-				jsonObject.getString("createDate"));
+				createDate.getTime(), jsonObject.getLong("createDate"));
 
 			String deleteURL = jsonObject.getString("deleteURL");
 

@@ -29,6 +29,17 @@ export default function Migrations({migrationIncomplete, migrations}: IProps) {
 		(migration) => !migration.completed
 	);
 
+	const dateTimeFormat = useMemo(() => {
+		return new Intl.DateTimeFormat(
+			Liferay.ThemeDisplay.getBCP47LanguageId(),
+			{
+				dateStyle: 'short',
+				timeStyle: 'short',
+				timeZone: Liferay.ThemeDisplay.getTimeZone(),
+			}
+		);
+	}, []);
+
 	const numberFormat = useMemo(() => {
 		return new Intl.NumberFormat(Liferay.ThemeDisplay.getBCP47LanguageId());
 	}, []);
@@ -50,6 +61,7 @@ export default function Migrations({migrationIncomplete, migrations}: IProps) {
 
 				{incompleteMigrations.map((migration) => (
 					<MigrationRow
+						dateTimeFormat={dateTimeFormat}
 						key={migration.backgroundTaskId}
 						migration={migration}
 						numberFormat={numberFormat}
@@ -80,6 +92,7 @@ export default function Migrations({migrationIncomplete, migrations}: IProps) {
 						<ClayPanel.Body className="cms-migration-completed-migrations text-body">
 							{completedMigrations.map((migration) => (
 								<MigrationRow
+									dateTimeFormat={dateTimeFormat}
 									key={migration.backgroundTaskId}
 									migration={migration}
 									numberFormat={numberFormat}

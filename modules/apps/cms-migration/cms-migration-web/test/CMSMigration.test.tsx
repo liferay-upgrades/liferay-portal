@@ -54,6 +54,8 @@ function setVisibilityState(visibilityState: DocumentVisibilityState) {
 describe('CMSMigration', () => {
 	beforeEach(() => {
 		jest.clearAllMocks();
+
+		globalThis.Liferay.ThemeDisplay.getTimeZone = () => 'UTC';
 	});
 
 	it('shows the configuration and the migrations', () => {

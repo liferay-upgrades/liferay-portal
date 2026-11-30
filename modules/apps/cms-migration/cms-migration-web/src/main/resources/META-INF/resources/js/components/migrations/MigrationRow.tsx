@@ -17,11 +17,12 @@ import {downloadCSV} from '../../utils/downloadCSV';
 import MigrationMessages from './MigrationMessages';
 
 interface IProps {
+	dateTimeFormat: Intl.DateTimeFormat;
 	migration: IMigration;
 	numberFormat: Intl.NumberFormat;
 }
 
-function MigrationRow({migration, numberFormat}: IProps) {
+function MigrationRow({dateTimeFormat, migration, numberFormat}: IProps) {
 	const {
 		backgroundTaskId,
 		completed,
@@ -45,7 +46,9 @@ function MigrationRow({migration, numberFormat}: IProps) {
 				<ClayLayout.ContentCol expand>
 					<h3 className="h4">{name}</h3>
 
-					<div className="text-secondary">{createDate}</div>
+					<div className="text-secondary">
+						{dateTimeFormat.format(createDate)}
+					</div>
 				</ClayLayout.ContentCol>
 
 				<ClayLayout.ContentCol>

@@ -22,13 +22,11 @@ import com.liferay.portal.kernel.log.LogFactoryUtil;
 import com.liferay.portal.kernel.portlet.LiferayPortletResponse;
 import com.liferay.portal.kernel.portlet.url.builder.PortletURLBuilder;
 import com.liferay.portal.kernel.theme.ThemeDisplay;
-import com.liferay.portal.kernel.util.FastDateFormatFactoryUtil;
 import com.liferay.portal.kernel.util.GetterUtil;
 import com.liferay.portal.kernel.util.ListUtil;
 import com.liferay.portal.kernel.util.Validator;
 
-import java.text.Format;
-
+import java.util.Date;
 import java.util.Map;
 
 /**
@@ -155,8 +153,7 @@ public class CMSMigrationUtil {
 
 		Map<String, Long> counts = cmsMigrationReport.getCounts();
 
-		Format dateTimeFormat = FastDateFormatFactoryUtil.getDateTime(
-			themeDisplay.getLocale(), themeDisplay.getTimeZone());
+		Date createDate = backgroundTask.getCreateDate();
 
 		JSONObject jsonObject = JSONUtil.put(
 			"backgroundTaskId", backgroundTask.getBackgroundTaskId()
@@ -175,7 +172,7 @@ public class CMSMigrationUtil {
 					"value", entry.getValue()
 				))
 		).put(
-			"createDate", dateTimeFormat.format(backgroundTask.getCreateDate())
+			"createDate", createDate.getTime()
 		).put(
 			"errors",
 			JSONFactoryUtil.createJSONArray(cmsMigrationReport.getErrors())

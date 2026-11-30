@@ -9,7 +9,7 @@ export interface IMigration {
 	backgroundTaskId: number;
 	completed: boolean;
 	counts: {label: string; value: number}[];
-	createDate: string;
+	createDate: number;
 	errors: string[];
 	inProgress: boolean;
 	itemTitle?: string;

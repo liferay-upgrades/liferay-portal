@@ -19,18 +19,26 @@ import {
 } from '../../mocks/migrations';
 
 describe('Migrations', () => {
+	const getBCP47LanguageIdImplementation = (
+		Liferay.ThemeDisplay.getBCP47LanguageId as jest.Mock
+	).getMockImplementation();
 	const languageGetImplementation = (
 		Liferay.Language.get as jest.Mock
 	).getMockImplementation();
 
 	beforeEach(() => {
 		jest.clearAllMocks();
+
+		globalThis.Liferay.ThemeDisplay.getTimeZone = () => 'UTC';
 	});
 
 	afterEach(() => {
 		(Liferay.Language.get as jest.Mock).mockImplementation(
 			languageGetImplementation
 		);
+		(
+			Liferay.ThemeDisplay.getBCP47LanguageId as jest.Mock
+		).mockImplementation(getBCP47LanguageIdImplementation);
 
 		window.sessionStorage.clear();
 	});
@@ -192,7 +200,7 @@ describe('Migrations', () => {
 		expect(
 			screen.getByRole('heading', {name: 'Migration 3'})
 		).toBeInTheDocument();
-		expect(screen.getByText('10/11/26, 18:49')).toBeInTheDocument();
+		expect(screen.getByText('11/10/26, 6:49 PM')).toBeInTheDocument();
 		expect(screen.getByText('Queued')).toBeInTheDocument();
 		expect(
 			screen.queryByText('cms-migration-no-migrations')
@@ -224,7 +232,7 @@ describe('Migrations', () => {
 		(languageId, text) => {
 			(
 				Liferay.ThemeDisplay.getBCP47LanguageId as jest.Mock
-			).mockReturnValueOnce(languageId);
+			).mockImplementation(() => languageId);
 
 			render(
 				<Migrations
@@ -286,7 +294,7 @@ describe('Migrations', () => {
 			);
 			(
 				Liferay.ThemeDisplay.getBCP47LanguageId as jest.Mock
-			).mockReturnValueOnce(languageId);
+			).mockImplementation(() => languageId);
 
 			render(
 				<Migrations
