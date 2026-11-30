@@ -538,6 +538,56 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 	}
 
 	@Test
+	public void testExecuteWithDuplicateFolderNameIsStableOnRerun()
+		throws Exception {
+
+		String folderNameString = "Budget";
+
+		_dlAppLocalService.addFolder(
+			null, TestPropsValues.getUserId(), _group.getGroupId(),
+			DLFolderConstants.DEFAULT_PARENT_FOLDER_ID, folderNameString,
+			StringPool.BLANK,
+			ServiceContextTestUtil.getServiceContext(_group.getGroupId()));
+
+		_anotherGroup = GroupTestUtil.addGroup();
+
+		Folder folder2 = _dlAppLocalService.addFolder(
+			null, TestPropsValues.getUserId(), _anotherGroup.getGroupId(),
+			DLFolderConstants.DEFAULT_PARENT_FOLDER_ID, folderNameString,
+			StringPool.BLANK,
+			ServiceContextTestUtil.getServiceContext(
+				_anotherGroup.getGroupId()));
+
+		_assertSuccessful(_execute(_group.getGroupId(), false));
+		_assertSuccessful(_execute(_anotherGroup.getGroupId(), false));
+
+		BackgroundTaskResult backgroundTaskResult = _execute(
+			_anotherGroup.getGroupId(), false);
+
+		_assertSuccessful(backgroundTaskResult);
+
+		String nameString =
+			folderNameString + StringPool.DASH + folder2.getFolderId();
+
+		String statusMessage = backgroundTaskResult.getStatusMessage();
+
+		String warningString = StringBundler.concat(
+			"Renamed the folder ", folderNameString, " to ", nameString,
+			" because the space already has a folder with that name");
+
+		Assert.assertFalse(
+			statusMessage, statusMessage.contains(warningString));
+
+		ObjectEntryFolder objectEntryFolder2 =
+			_objectEntryFolderLocalService.
+				getObjectEntryFolderByExternalReferenceCode(
+					"CMS_MIGRATION_DL_FOLDER_" + folder2.getFolderId(),
+					_depotEntry.getGroupId(), _group.getCompanyId());
+
+		Assert.assertEquals(nameString, objectEntryFolder2.getName());
+	}
+
+	@Test
 	public void testExecuteWithDuplicateFolderNameRenamesFolder()
 		throws Exception {
 
