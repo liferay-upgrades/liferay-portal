@@ -16,6 +16,7 @@ import com.liferay.journal.service.JournalFolderLocalService;
 import com.liferay.object.constants.ObjectEntryFolderConstants;
 import com.liferay.object.model.ObjectEntryFolder;
 import com.liferay.object.service.ObjectEntryFolderLocalService;
+import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.exception.PortalException;
 import com.liferay.portal.kernel.model.ModelHintsUtil;
@@ -110,14 +111,37 @@ public class FolderMigrator {
 			CMSMigrationConstants.PHASE_FOLDERS
 		);
 
+		String labelString = name;
+
+		String objectEntryFolderNameString = _truncateName(
+			cmsMigrationContext, folderId, name);
+
+		ObjectEntryFolder duplicateObjectEntryFolder =
+			_objectEntryFolderLocalService.fetchObjectEntryFolder(
+				cmsMigrationContext.getDepotGroupId(),
+				cmsMigrationContext.getCompanyId(), parentObjectEntryFolderId,
+				objectEntryFolderNameString);
+
+		if (duplicateObjectEntryFolder != null) {
+			labelString = name + StringPool.DASH + folderId;
+			objectEntryFolderNameString = _appendFolderId(folderId, name);
+
+			cmsMigrationContext.getCMSMigrationReport(
+			).addWarning(
+				StringBundler.concat(
+					"Renamed the folder ", name, " to ", labelString,
+					" because the space already has a folder with that name")
+			);
+		}
+
 		return _objectEntryFolderLocalService.addObjectEntryFolder(
 			externalReferenceCode, cmsMigrationContext.getDepotGroupId(),
 			cmsMigrationContext.getUserId(), parentObjectEntryFolderId,
 			description,
 			HashMapBuilder.put(
-				LocaleUtil.getSiteDefault(), name
+				LocaleUtil.getSiteDefault(), labelString
 			).build(),
-			_truncateName(cmsMigrationContext, folderId, name),
+			objectEntryFolderNameString,
 			cmsMigrationContext.getServiceContext());
 	}
 
