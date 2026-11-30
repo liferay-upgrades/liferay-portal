@@ -89,6 +89,19 @@ public class FolderMigrator {
 			objectEntryFolder.getObjectEntryFolderId());
 	}
 
+	private String _appendFolderId(long folderId, String name) {
+		int maxLength = ModelHintsUtil.getMaxLength(
+			ObjectEntryFolder.class.getName(), "name");
+
+		String suffixString = StringPool.DASH + folderId;
+
+		if ((name.length() + suffixString.length()) > maxLength) {
+			name = name.substring(0, maxLength - suffixString.length());
+		}
+
+		return name + suffixString;
+	}
+
 	private ObjectEntryFolder _getOrAddObjectEntryFolder(
 			CMSMigrationContext cmsMigrationContext, String description,
 			String externalReferenceCode, long folderId, String name,
