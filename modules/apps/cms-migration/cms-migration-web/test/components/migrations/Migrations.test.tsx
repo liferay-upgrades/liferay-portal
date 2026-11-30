@@ -209,6 +209,34 @@ describe('Migrations', () => {
 		expect(screen.queryByRole('list')).not.toBeInTheDocument();
 	});
 
+	it('shows the creation date in the time zone of the user', () => {
+		globalThis.Liferay.ThemeDisplay.getTimeZone = () => 'America/Sao_Paulo';
+
+		render(
+			<Migrations
+				migrationIncomplete={true}
+				migrations={[QUEUED_MIGRATION]}
+			/>
+		);
+
+		expect(screen.getByText('11/10/26, 3:49 PM')).toBeInTheDocument();
+	});
+
+	it('formats the creation date for the language of the user', () => {
+		(
+			Liferay.ThemeDisplay.getBCP47LanguageId as jest.Mock
+		).mockImplementation(() => 'pt-BR');
+
+		render(
+			<Migrations
+				migrationIncomplete={true}
+				migrations={[QUEUED_MIGRATION]}
+			/>
+		);
+
+		expect(screen.getByText('10/11/2026, 18:49')).toBeInTheDocument();
+	});
+
 	it('renders the status label with its display type', () => {
 		render(
 			<Migrations
