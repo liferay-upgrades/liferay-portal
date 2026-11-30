@@ -538,6 +538,65 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 	}
 
 	@Test
+	public void testExecuteWithDuplicateFolderNameRenamesFolder()
+		throws Exception {
+
+		String folderNameString = "Budget";
+
+		Folder folder1 = _dlAppLocalService.addFolder(
+			null, TestPropsValues.getUserId(), _group.getGroupId(),
+			DLFolderConstants.DEFAULT_PARENT_FOLDER_ID, folderNameString,
+			StringPool.BLANK,
+			ServiceContextTestUtil.getServiceContext(_group.getGroupId()));
+
+		_anotherGroup = GroupTestUtil.addGroup();
+
+		Folder folder2 = _dlAppLocalService.addFolder(
+			null, TestPropsValues.getUserId(), _anotherGroup.getGroupId(),
+			DLFolderConstants.DEFAULT_PARENT_FOLDER_ID, folderNameString,
+			StringPool.BLANK,
+			ServiceContextTestUtil.getServiceContext(
+				_anotherGroup.getGroupId()));
+
+		_assertSuccessful(_execute(_group.getGroupId(), false));
+
+		BackgroundTaskResult backgroundTaskResult = _execute(
+			_anotherGroup.getGroupId(), false);
+
+		_assertSuccessful(backgroundTaskResult);
+
+		ObjectEntryFolder objectEntryFolder1 =
+			_objectEntryFolderLocalService.
+				getObjectEntryFolderByExternalReferenceCode(
+					"CMS_MIGRATION_DL_FOLDER_" + folder1.getFolderId(),
+					_depotEntry.getGroupId(), _group.getCompanyId());
+
+		Assert.assertEquals(folderNameString, objectEntryFolder1.getName());
+
+		ObjectEntryFolder objectEntryFolder2 =
+			_objectEntryFolderLocalService.
+				getObjectEntryFolderByExternalReferenceCode(
+					"CMS_MIGRATION_DL_FOLDER_" + folder2.getFolderId(),
+					_depotEntry.getGroupId(), _group.getCompanyId());
+
+		String nameString =
+			folderNameString + StringPool.DASH + folder2.getFolderId();
+
+		Assert.assertEquals(nameString, objectEntryFolder2.getName());
+		Assert.assertEquals(
+			nameString,
+			objectEntryFolder2.getLabel(LocaleUtil.getSiteDefault()));
+
+		String statusMessage = backgroundTaskResult.getStatusMessage();
+
+		String warningString = StringBundler.concat(
+			"Renamed the folder ", folderNameString, " to ", nameString,
+			" because the space already has a folder with that name");
+
+		Assert.assertTrue(statusMessage, statusMessage.contains(warningString));
+	}
+
+	@Test
 	public void testExecuteWithEditPages() throws Exception {
 		JournalArticle journalArticle = JournalTestUtil.addArticle(
 			_group.getGroupId(),
