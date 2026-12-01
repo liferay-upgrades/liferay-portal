@@ -4305,6 +4305,17 @@ public class ObjectEntryLocalServiceImpl
 	private long[] _filterAssetCategoryIds(
 		long[] assetCategoryIds, ObjectEntry objectEntry) {
 
+		if (ArrayUtil.isEmpty(assetCategoryIds)) {
+			return assetCategoryIds;
+		}
+
+		DepotEntry depotEntry = _depotEntryLocalService.fetchGroupDepotEntry(
+			objectEntry.getGroupId());
+
+		if (depotEntry == null) {
+			return assetCategoryIds;
+		}
+
 		return ArrayUtil.filter(
 			assetCategoryIds,
 			assetCategoryId -> {
@@ -4318,8 +4329,9 @@ public class ObjectEntryLocalServiceImpl
 
 				List<AssetVocabularyGroupRel> assetVocabularyGroupRels =
 					_assetVocabularyGroupRelLocalService.
-						getAssetVocabularyGroupRelsByVocabularyId(
-							assetCategory.getVocabularyId());
+						getAssetVocabularyGroupRelsByVocabularyIdAndDepotEntryType(
+							assetCategory.getVocabularyId(),
+							depotEntry.getType());
 
 				if (ListUtil.isEmpty(assetVocabularyGroupRels)) {
 					return true;
