@@ -20,5 +20,21 @@ export interface IMigration {
 	statusLabel: string;
 	successful: boolean;
 	targetSpaceName?: string;
+	urlMappings?: IURLMappings;
 	warnings: string[];
+}
+
+export interface IURLMapping {
+	actionRequired: boolean;
+	newURL: string;
+	oldURL: string;
+	statusLabel: string;
+	type: string;
+}
+
+export interface IURLMappings {
+	actionRequiredCount: number;
+	count: number;
+	exportURL: string;
+	items: IURLMapping[];
 }

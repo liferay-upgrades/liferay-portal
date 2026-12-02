@@ -15,6 +15,7 @@ import React from 'react';
 import {IMigration} from '../../types/Migration';
 import {downloadCSV} from '../../utils/downloadCSV';
 import MigrationMessages from './MigrationMessages';
+import URLMappings from './URLMappings';
 
 interface IProps {
 	migration: IMigration;
@@ -37,6 +38,7 @@ function MigrationRow({migration, numberFormat}: IProps) {
 		statusLabel,
 		successful,
 		targetSpaceName,
+		urlMappings,
 		warnings,
 	} = migration;
 
@@ -144,6 +146,15 @@ function MigrationRow({migration, numberFormat}: IProps) {
 						messages={warnings}
 						sessionKey={`cms-migration-warnings-expanded-${backgroundTaskId}`}
 					/>
+
+					{urlMappings && (
+						<URLMappings
+							name={name}
+							numberFormat={numberFormat}
+							sessionKey={`cms-migration-url-mappings-expanded-${backgroundTaskId}`}
+							urlMappings={urlMappings}
+						/>
+					)}
 				</>
 			)}
 		</div>
