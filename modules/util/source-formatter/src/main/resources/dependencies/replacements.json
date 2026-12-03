@@ -5453,6 +5453,33 @@
 	},
 	{
 		"classNames": [
+			"DLValidator",
+			"DLValidatorUtil"
+		],
+		"from": "getMaxAllowableSize()",
+		"issueKey": "LPD-58477",
+		"skipParametersValidation": true,
+		"to": "getMaxAllowableSize(0, null)"
+	},
+	{
+		"classNames": [
+			"DLValidator",
+			"DLValidatorUtil"
+		],
+		"from": "getMaxAllowableSize(String paramName)",
+		"issueKey": "LPD-58477",
+		"to": "getMaxAllowableSize(0, param#0#)"
+	},
+	{
+		"from": "regex:DLValidatorUtil\\.getMaxAllowableSize\\(\\s*(?<mimeType>(?:[^,()]|\\([^()]*\\))+)\\)",
+		"issueKey": "LPD-58477",
+		"to": "DLValidatorUtil.getMaxAllowableSize(themeDisplay.getScopeGroupId(), ${mimeType})",
+		"validExtensions": [
+			"jsp"
+		]
+	},
+	{
+		"classNames": [
 			"PropsKeys"
 		],
 		"from": "COMPANY_SECURITY_AUTH_REQUIRES_HTTPS",
