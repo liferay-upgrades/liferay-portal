@@ -47,10 +47,12 @@ public class ResourcePermissionMigrator {
 			ObjectEntry objectEntry)
 		throws PortalException {
 
+		String objectDefinitionClassName = objectDefinition.getClassName();
+
 		List<String> actionIds = ListUtil.filter(
 			ResourceActionsUtil.getModelResourceActions(className),
 			ResourceActionsUtil.getModelResourceActions(
-				objectDefinition.getClassName())::contains);
+				objectDefinitionClassName)::contains);
 
 		long companyId = cmsMigrationContext.getCompanyId();
 
@@ -63,7 +65,8 @@ public class ResourcePermissionMigrator {
 
 		if (roleIdsToActionIds.equals(
 				_getDefaultRoleIdsToActionIds(
-					actionIds, className, groupId, guestRole.getRoleId()))) {
+					actionIds, objectDefinitionClassName, groupId,
+					guestRole.getRoleId()))) {
 
 			return;
 		}
