@@ -2130,7 +2130,7 @@
 		</check>
 		<check name="UpgradeJSPFieldSetGroupCheck">
 			<category name="Upgrade" />
-			<description name="Run code to remove 'fieldset-group' tag." />
+			<description name="Replace 'liferay-frontend:fieldset-group' tag with nested 'div' elements." />
 		</check>
 		<check name="UpgradePortletFTLCheck">
 			<category name="Upgrade" />
