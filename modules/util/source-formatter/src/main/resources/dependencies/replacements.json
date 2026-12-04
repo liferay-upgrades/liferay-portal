@@ -6657,6 +6657,11 @@
 		"to": "$2"
 	},
 	{
+		"from": "new NavItem(HttpServletRequest paramName, Layout paramName, Map<String, Object> paramName)",
+		"issueKey": "LPD-119092",
+		"to": "new NavItem(param#0#, param#1#)"
+	},
+	{
 		"from": "regex:MultiVMPoolUtil\\s*.\\s*getPortalCache\\(\\s*(?<prefixMethodName>[\\s\\S]*?)\\)",
 		"issueKey": "LPS-153962",
 		"newImports": [
