@@ -5,6 +5,7 @@
 
 package com.liferay.cms.migration.web.internal.migration;
 
+import com.liferay.cms.migration.web.internal.migration.reference.JournalArticleTagRewriter;
 import com.liferay.cms.migration.web.internal.migration.reference.ReferenceScope;
 import com.liferay.depot.model.DepotEntry;
 import com.liferay.dynamic.data.mapping.model.DDMFormField;
@@ -20,6 +21,7 @@ import com.liferay.portal.kernel.exception.PortalException;
 import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.repository.model.FileEntry;
 import com.liferay.portal.kernel.service.ServiceContext;
+import com.liferay.portal.kernel.util.StringUtil;
 
 import java.util.Collection;
 import java.util.HashMap;
@@ -74,6 +76,13 @@ public class CMSMigrationContext {
 
 	public void addDDMStructure(DDMStructure ddmStructure) {
 		_ddmStructures.putIfAbsent(ddmStructure.getStructureId(), ddmStructure);
+	}
+
+	public void addDefaultTemplateEntryId(
+		long objectDefinitionId, long templateEntryId) {
+
+		_defaultTemplateEntryIds.putIfAbsent(
+			objectDefinitionId, templateEntryId);
 	}
 
 	public void addFolderId(
@@ -154,6 +163,10 @@ public class CMSMigrationContext {
 			_getKey(ddmTemplateKey, ddmStructureId), templateEntryId);
 	}
 
+	public void addTemplateEntryName(String name, long templateEntryId) {
+		_templateEntryNames.putIfAbsent(name, templateEntryId);
+	}
+
 	public void clearLeftoverJSONObjectFieldDescriptions() {
 		_leftoverJSONObjectFieldDescriptions.clear();
 	}
@@ -179,6 +192,10 @@ public class CMSMigrationContext {
 
 	public Collection<DDMStructure> getDDMStructures() {
 		return _ddmStructures.values();
+	}
+
+	public Map<Long, Long> getDefaultTemplateEntryIds() {
+		return _defaultTemplateEntryIds;
 	}
 
 	public DepotEntry getDepotEntry() {
@@ -289,6 +306,25 @@ public class CMSMigrationContext {
 			_getKey(ddmTemplateKey, ddmStructureId), 0L);
 	}
 
+	public Map<String, Long> getTemplateEntryIds() {
+		Map<String, Long> templateEntryIds = new HashMap<>();
+
+		for (Map.Entry<String, Long> entry : _templateEntryIds.entrySet()) {
+			templateEntryIds.put(
+				StringUtil.extractFirst(entry.getKey(), StringPool.POUND),
+				entry.getValue());
+		}
+
+		for (Map.Entry<String, Long> entry : _templateEntryNames.entrySet()) {
+			templateEntryIds.put(
+				JournalArticleTagRewriter.KEY_PREFIX_TEMPLATE_NAME +
+					entry.getKey(),
+				entry.getValue());
+		}
+
+		return templateEntryIds;
+	}
+
 	public String[] getTitleObjectFieldNames() {
 		return _titleObjectFieldNames;
 	}
@@ -357,6 +393,7 @@ public class CMSMigrationContext {
 	private final CMSMigrationReport _cmsMigrationReport;
 	private final Map<Long, DDMStructure> _ddmStructures =
 		new LinkedHashMap<>();
+	private final Map<Long, Long> _defaultTemplateEntryIds = new HashMap<>();
 	private final DepotEntry _depotEntry;
 	private final Group _depotGroup;
 	private UnsafeFunction<FileEntry, ObjectEntry, PortalException>
@@ -389,6 +426,7 @@ public class CMSMigrationContext {
 	private final Consumer<String> _statusConsumer;
 	private final Set<Long> _templateDDMStructureIds = new HashSet<>();
 	private final Map<String, Long> _templateEntryIds = new HashMap<>();
+	private final Map<String, Long> _templateEntryNames = new HashMap<>();
 	private final String[] _titleObjectFieldNames;
 	private final long _userId;
 

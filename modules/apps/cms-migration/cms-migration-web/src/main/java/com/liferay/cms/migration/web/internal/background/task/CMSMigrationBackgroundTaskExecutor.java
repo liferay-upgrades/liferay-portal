@@ -30,6 +30,7 @@ import com.liferay.cms.migration.web.internal.migration.reference.AssetQueryRefe
 import com.liferay.cms.migration.web.internal.migration.reference.HTMLReferenceRewriter;
 import com.liferay.cms.migration.web.internal.migration.reference.InfoItemReferenceMapper;
 import com.liferay.cms.migration.web.internal.migration.reference.JSONReferenceRewriter;
+import com.liferay.cms.migration.web.internal.migration.reference.JournalTemplateScriptRewriter;
 import com.liferay.cms.migration.web.internal.migration.reference.LayoutReferenceRewriter;
 import com.liferay.cms.migration.web.internal.migration.reference.PortletReferenceRewriter;
 import com.liferay.cms.migration.web.internal.migration.reference.SiteNavigationMenuItemReferenceRewriter;
@@ -38,7 +39,9 @@ import com.liferay.cms.migration.web.internal.migration.structure.ObjectDefiniti
 import com.liferay.cms.migration.web.internal.migration.structure.ObjectDefinitionScopeConverter;
 import com.liferay.cms.migration.web.internal.migration.structure.StructureEditPageResetter;
 import com.liferay.cms.migration.web.internal.migration.template.DisplayPageTemplateMigrator;
+import com.liferay.cms.migration.web.internal.migration.template.InformationTemplateGenerator;
 import com.liferay.cms.migration.web.internal.migration.template.JournalTemplateMigrator;
+import com.liferay.cms.migration.web.internal.migration.template.WidgetTemplateGenerator;
 import com.liferay.cms.migration.web.internal.migration.template.WidgetTemplateMigrator;
 import com.liferay.depot.model.DepotEntry;
 import com.liferay.depot.service.DepotEntryGroupRelLocalService;
@@ -60,6 +63,7 @@ import com.liferay.friendly.url.service.FriendlyURLEntryLocalService;
 import com.liferay.journal.service.JournalArticleLocalService;
 import com.liferay.journal.service.JournalArticleResourceLocalService;
 import com.liferay.journal.service.JournalFolderLocalService;
+import com.liferay.journal.util.JournalDefaultTemplateProvider;
 import com.liferay.layout.page.template.service.LayoutPageTemplateEntryLocalService;
 import com.liferay.layout.page.template.service.LayoutPageTemplateStructureLocalService;
 import com.liferay.layout.page.template.service.LayoutPageTemplateStructureRelLocalService;
@@ -259,12 +263,17 @@ public class CMSMigrationBackgroundTaskExecutor
 				cmsMigrationBackgroundTaskStatusMessageSender)
 		throws Exception {
 
+		InformationTemplateGenerator informationTemplateGenerator =
+			new InformationTemplateGenerator(
+				_ddmTemplateLocalService, _objectFieldLocalService, _portal,
+				_templateEntryLocalService);
+
 		InfoItemReferenceMapper infoItemReferenceMapper =
 			new InfoItemReferenceMapper(
 				_blogsEntryLocalService, _dlFileEntryLocalService,
-				_groupLocalService, _journalArticleLocalService,
-				_objectDefinitionLocalService, _objectFieldLocalService,
-				_portal);
+				_groupLocalService, informationTemplateGenerator,
+				_journalArticleLocalService, _objectDefinitionLocalService,
+				_objectFieldLocalService, _portal);
 
 		AssetQueryReferenceRewriter assetQueryReferenceRewriter =
 			new AssetQueryReferenceRewriter(
@@ -324,7 +333,10 @@ public class CMSMigrationBackgroundTaskExecutor
 
 		JournalTemplateMigrator journalTemplateMigrator =
 			new JournalTemplateMigrator(
-				_ddmTemplateLocalService, infoItemReferenceMapper, _portal,
+				_ddmTemplateLocalService, infoItemReferenceMapper,
+				_journalDefaultTemplateProvider,
+				new JournalTemplateScriptRewriter(_jsonFactory),
+				_objectDefinitionLocalService, _portal,
 				_templateEntryLocalService);
 
 		DisplayPageTemplateMigrator displayPageTemplateMigrator =
@@ -380,7 +392,8 @@ public class CMSMigrationBackgroundTaskExecutor
 
 		WidgetTemplateMigrator widgetTemplateMigrator =
 			new WidgetTemplateMigrator(
-				_ddmTemplateLocalService, _portal,
+				_ddmTemplateLocalService, _groupLocalService,
+				_objectFieldLocalService, _portal,
 				_portletPreferencesLocalService,
 				_portletPreferenceValueLocalService, _saxReader,
 				new WidgetTemplateScriptRewriter(_jsonFactory));
@@ -390,11 +403,14 @@ public class CMSMigrationBackgroundTaskExecutor
 				_assetEntryLocalService, _assetPublisherHelper,
 				assetQueryReferenceRewriter, _fragmentEntryLinkLocalService,
 				_groupLocalService, infoItemReferenceMapper,
-				_journalArticleLocalService, _jsonFactory, _layoutLocalService,
+				informationTemplateGenerator, _journalArticleLocalService,
+				journalTemplateMigrator, _jsonFactory, _layoutLocalService,
 				_portal, _portletPreferencesLocalService,
 				_repositoryLocalService, _resourceActions,
 				_resourceLocalService, _resourcePermissionLocalService,
-				_saxReader, widgetTemplateMigrator);
+				_saxReader,
+				new WidgetTemplateGenerator(_ddmTemplateLocalService, _portal),
+				widgetTemplateMigrator);
 
 		SiteNavigationMenuItemReferenceRewriter
 			siteNavigationMenuItemReferenceRewriter =
@@ -520,6 +536,9 @@ public class CMSMigrationBackgroundTaskExecutor
 	@Reference
 	private JournalArticleResourceLocalService
 		_journalArticleResourceLocalService;
+
+	@Reference
+	private JournalDefaultTemplateProvider _journalDefaultTemplateProvider;
 
 	@Reference
 	private JournalFolderLocalService _journalFolderLocalService;

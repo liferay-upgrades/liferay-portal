@@ -195,10 +195,65 @@ public class WidgetTemplateScriptRewriterTest {
 	}
 
 	@Test
+	public void testRewriteContent() {
+		WidgetTemplateScriptRewriter.Result result =
+			_widgetTemplateScriptRewriter.rewrite(
+				SetUtil.fromArray("imagen"), JournalArticle.class.getName(),
+				StringBundler.concat(
+					"<#assign article = curEntry.getAssetRenderer().",
+					"getAssetObject() />",
+					"<#assign docXml = saxReaderUtil.read(article.getContent",
+					"()) />",
+					"<#assign imagen=docXml.valueOf(\"//dynamic-element[@name=",
+					"'imagen' ]/dynamic-content/text()\") />",
+					"<#assign titulo = docXml.selectSingleNode(\"//dynamic-",
+					"element[@name='Título']/dynamic-content\").getText() />",
+					"<#assign imagenJson=imagen?eval uuid=imagenJson.uuid ",
+					"groupId=imagenJson.groupId dlFile=dlAppLocalServiceUtil.",
+					"getFileEntryByUuidAndGroupId(uuid,groupId?number) ",
+					"url=dlUtil.getPreviewURL(dlFile, dlFile.getFileVersion()",
+					",themeDisplay,'') />",
+					"${docXml.selectNodes(\"//dynamic-element\")?size}"));
+
+		String script = result.getScript();
+
+		Assert.assertTrue(
+			script,
+			script.startsWith(
+				"<#function getObjectEntryFieldValue objectEntryValues "));
+		Assert.assertTrue(
+			script,
+			script.contains(
+				"\n<#function getObjectEntryFileEntryJSON objectEntryValues "));
+		Assert.assertTrue(
+			script,
+			script.endsWith(
+				StringBundler.concat(
+					"<#assign objectEntry = curEntry.getAssetRenderer().",
+					"getAssetObject() />",
+					"<#assign docXml = objectEntry.getValues() />",
+					"<#assign imagen=getObjectEntryFileEntryJSON(docXml, ",
+					"\"imagen\") />",
+					"<#assign titulo = getObjectEntryFieldValue(docXml, ",
+					"\"ttulo\") />",
+					"<#assign imagenJson=imagen?eval uuid=imagenJson.uuid ",
+					"groupId=imagenJson.groupId dlFile=restClient.get(",
+					"\"/headless-delivery/v1.0/documents/\" + uuid) ",
+					"url=((dlFile.contentUrl)!\"\") />",
+					"${docXml.selectNodes(\"//dynamic-element\")?size}")));
+
+		Assert.assertEquals(
+			SetUtil.fromArray("getContent"), result.getChangedMethodNames());
+		Assert.assertEquals(
+			SetUtil.fromArray("selectNodes"),
+			result.getUnsupportedMethodNames());
+	}
+
+	@Test
 	public void testRewriteWithChangedMethod() {
 		WidgetTemplateScriptRewriter.Result result =
 			_widgetTemplateScriptRewriter.rewrite(
-				BlogsEntry.class.getName(),
+				Collections.emptySet(), BlogsEntry.class.getName(),
 				"<#assign blogsEntry = assetRenderer.getAssetObject() />" +
 					"${blogsEntry.getGroupId()}");
 
@@ -206,6 +261,33 @@ public class WidgetTemplateScriptRewriterTest {
 			SetUtil.fromArray("getGroupId"), result.getChangedMethodNames());
 		Assert.assertEquals(
 			Collections.emptySet(), result.getUnsupportedMethodNames());
+	}
+
+	@Test
+	public void testRewriteWithJournalArticleTag() {
+		WidgetTemplateScriptRewriter.Result result =
+			_widgetTemplateScriptRewriter.rewrite(
+				Collections.emptySet(), JournalArticle.class.getName(),
+				StringBundler.concat(
+					"<#list entries as curEntry><#assign assetRenderer=",
+					"curEntry.getAssetRenderer() journalArticle=",
+					"assetRenderer.getAssetObject() />",
+					"<@liferay_journal[\"journal-article\"] articleId=",
+					"journalArticle.getArticleId() ddmTemplateKey=templateKey ",
+					"groupId=journalArticle.getGroupId() /></#list>"));
+
+		Assert.assertEquals(
+			Collections.emptySet(), result.getChangedMethodNames());
+		Assert.assertEquals(
+			Collections.emptySet(), result.getUnsupportedMethodNames());
+		Assert.assertEquals(
+			Collections.emptySet(), result.getUnsupportedReferences());
+
+		String script = result.getScript();
+
+		Assert.assertTrue(
+			script, script.contains("infoListObjects=[objectEntry]"));
+		Assert.assertFalse(script, script.contains("liferay_journal"));
 	}
 
 	@Test
@@ -217,7 +299,7 @@ public class WidgetTemplateScriptRewriterTest {
 
 		WidgetTemplateScriptRewriter.Result result =
 			_widgetTemplateScriptRewriter.rewrite(
-				JournalArticle.class.getName(),
+				Collections.emptySet(), JournalArticle.class.getName(),
 				StringBundler.concat(
 					serviceScript, "<#list entries as curEntry><#assign ",
 					"article = journalArticleLocalService.fetchLatestArticle(",
@@ -246,7 +328,7 @@ public class WidgetTemplateScriptRewriterTest {
 
 		WidgetTemplateScriptRewriter.Result result =
 			_widgetTemplateScriptRewriter.rewrite(
-				JournalArticle.class.getName(), script);
+				Collections.emptySet(), JournalArticle.class.getName(), script);
 
 		Assert.assertEquals(script, result.getScript());
 		Assert.assertEquals(
@@ -257,7 +339,7 @@ public class WidgetTemplateScriptRewriterTest {
 	public void testRewriteWithStaticUtilAndInlineCall() {
 		WidgetTemplateScriptRewriter.Result result =
 			_widgetTemplateScriptRewriter.rewrite(
-				JournalArticle.class.getName(),
+				Collections.emptySet(), JournalArticle.class.getName(),
 				StringBundler.concat(
 					"<#list entries as curEntry><#assign article = ",
 					"staticUtil[\"com.liferay.journal.service.",
@@ -283,7 +365,7 @@ public class WidgetTemplateScriptRewriterTest {
 	public void testRewriteWithUnsupportedMethod() {
 		WidgetTemplateScriptRewriter.Result result =
 			_widgetTemplateScriptRewriter.rewrite(
-				BlogsEntry.class.getName(),
+				Collections.emptySet(), BlogsEntry.class.getName(),
 				"<#assign blogsEntry = assetRenderer.getAssetObject() />" +
 					"${blogsEntry.getCoverImageURL(themeDisplay)}" +
 						"${blogsEntry.getUserName()}");
@@ -297,7 +379,7 @@ public class WidgetTemplateScriptRewriterTest {
 	public void testRewriteWithUnsupportedReference() {
 		WidgetTemplateScriptRewriter.Result result =
 			_widgetTemplateScriptRewriter.rewrite(
-				BlogsEntry.class.getName(),
+				Collections.emptySet(), BlogsEntry.class.getName(),
 				"<#if curEntry.getClassName() == " +
 					"\"com.liferay.blogs.model.BlogsEntry\"></#if>");
 
@@ -310,7 +392,7 @@ public class WidgetTemplateScriptRewriterTest {
 	public void testRewriteWithUnsupportedRelatedModelMethod() {
 		WidgetTemplateScriptRewriter.Result result =
 			_widgetTemplateScriptRewriter.rewrite(
-				JournalArticle.class.getName(),
+				Collections.emptySet(), JournalArticle.class.getName(),
 				"<#assign article = assetRenderer.getAssetObject() />" +
 					"${article.getDDMStructure().getName(locale)}" +
 						"${article.getDDMStructure().getStructureKey()}");
@@ -324,7 +406,8 @@ public class WidgetTemplateScriptRewriterTest {
 		String className, String expectedScript, String script) {
 
 		WidgetTemplateScriptRewriter.Result result =
-			_widgetTemplateScriptRewriter.rewrite(className, script);
+			_widgetTemplateScriptRewriter.rewrite(
+				Collections.emptySet(), className, script);
 
 		Assert.assertEquals(expectedScript, result.getScript());
 	}

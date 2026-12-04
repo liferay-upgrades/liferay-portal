@@ -39,6 +39,7 @@ import com.liferay.dynamic.data.mapping.test.util.DDMFormTestUtil;
 import com.liferay.dynamic.data.mapping.test.util.DDMStructureTestUtil;
 import com.liferay.dynamic.data.mapping.test.util.DDMTemplateTestUtil;
 import com.liferay.dynamic.data.mapping.util.DDMUtil;
+import com.liferay.fragment.constants.FragmentConstants;
 import com.liferay.fragment.model.FragmentEntryLink;
 import com.liferay.fragment.service.FragmentEntryLinkLocalService;
 import com.liferay.journal.constants.JournalArticleConstants;
@@ -91,6 +92,7 @@ import com.liferay.portal.configuration.test.util.ConfigurationTestUtil;
 import com.liferay.portal.kernel.backgroundtask.BackgroundTask;
 import com.liferay.portal.kernel.backgroundtask.BackgroundTaskExecutor;
 import com.liferay.portal.kernel.backgroundtask.BackgroundTaskResult;
+import com.liferay.portal.kernel.backgroundtask.BackgroundTaskThreadLocal;
 import com.liferay.portal.kernel.backgroundtask.constants.BackgroundTaskConstants;
 import com.liferay.portal.kernel.dao.orm.DynamicQuery;
 import com.liferay.portal.kernel.dao.orm.ProjectionFactoryUtil;
@@ -101,6 +103,8 @@ import com.liferay.portal.kernel.json.JSONFactoryUtil;
 import com.liferay.portal.kernel.json.JSONObject;
 import com.liferay.portal.kernel.json.JSONUtil;
 import com.liferay.portal.kernel.language.LanguageUtil;
+import com.liferay.portal.kernel.messaging.DestinationNames;
+import com.liferay.portal.kernel.messaging.MessageBusInterceptor;
 import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.GroupConstants;
 import com.liferay.portal.kernel.model.Layout;
@@ -205,6 +209,11 @@ import org.junit.ClassRule;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+
+import org.osgi.framework.Bundle;
+import org.osgi.framework.BundleContext;
+import org.osgi.framework.FrameworkUtil;
+import org.osgi.framework.ServiceRegistration;
 
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -754,7 +763,7 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 			List<String> portletIds = layoutTypePortlet.getPortletIds();
 
 			String newPortletId = PortletIdCodec.encode(
-				_CMS_CONTENT_DISPLAY_PORTLET_NAME,
+				AssetPublisherPortletKeys.ASSET_PUBLISHER,
 				PortletIdCodec.decodeInstanceId(globalPortletId));
 
 			Assert.assertTrue(portletIds.contains(newPortletId));
@@ -768,9 +777,8 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 					PortletKeys.PREFS_OWNER_TYPE_LAYOUT, layout.getPlid(),
 					newPortletId);
 
-			Assert.assertEquals(
-				String.valueOf(objectEntry.getObjectEntryId()),
-				portletPreferences.getValue("objectEntryId", StringPool.BLANK));
+			_assertContentDisplayAssetPublisher(
+				objectEntry, portletPreferences);
 
 			Assert.assertNotNull(
 				_depotEntryGroupRelLocalService.
@@ -2340,8 +2348,8 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 
 		String script = migratedDDMTemplate.getScript();
 
-		Assert.assertTrue(
-			script.contains("cmsMigrationContext[\"fieldsetFieldSet\"]"));
+		Assert.assertFalse(
+			script, script.contains("cmsMigrationTemplateContextHelper"));
 	}
 
 	@Test
@@ -2771,7 +2779,7 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 			(LayoutTypePortlet)portletLayout.getLayoutType();
 
 		String newPortletId = PortletIdCodec.encode(
-			_CMS_CONTENT_DISPLAY_PORTLET_NAME,
+			AssetPublisherPortletKeys.ASSET_PUBLISHER,
 			PortletIdCodec.decodeInstanceId(portletId));
 
 		Assert.assertTrue(
@@ -2793,9 +2801,13 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 				PortletKeys.PREFS_OWNER_TYPE_LAYOUT, portletLayout.getPlid(),
 				newPortletId);
 
-		Assert.assertEquals(
-			String.valueOf(objectEntry.getObjectEntryId()),
-			portletPreferences.getValue("objectEntryId", StringPool.BLANK));
+		_assertContentDisplayAssetPublisher(objectEntry, portletPreferences);
+
+		String content = _renderAssetPublisherWidgetTemplate(
+			portletLayout, objectEntry, "CMS-MIGRATION-CONTENT-DISPLAY");
+
+		Assert.assertTrue(
+			content, content.contains("class=\"journal-content-article\""));
 	}
 
 	@Test
@@ -2931,8 +2943,7 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 		Assert.assertFalse(
 			statusMessage, statusMessage.contains("must be adapted"));
 
-		ddmTemplate = _ddmTemplateLocalService.getTemplate(
-			ddmTemplate.getTemplateId());
+		ddmTemplate = _getMigratedWidgetTemplate(ddmTemplate);
 
 		String script = ddmTemplate.getScript();
 
@@ -3009,8 +3020,26 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 					ddmTemplate.getName(LocaleUtil.getSiteDefault()), " (ID ",
 					ddmTemplate.getTemplateId(), ", key ",
 					ddmTemplate.getTemplateKey(),
-					"), which reads Web Content or Blogs APIs and must be ",
-					"adapted to object entries")));
+					"), which was copied for the migrated web content ",
+					"articles as ")));
+
+		DDMTemplate migratedDDMTemplate = _getMigratedWidgetTemplate(
+			ddmTemplate);
+
+		Locale locale = LocaleUtil.getSiteDefault();
+
+		Assert.assertEquals(
+			StringBundler.concat(
+				ddmTemplate.getName(locale), " (",
+				_group.getDescriptiveName(locale), ")"),
+			migratedDDMTemplate.getName(locale));
+
+		Assert.assertEquals(
+			StringBundler.concat(
+				"<#list entries as curEntry><#assign objectEntry = ",
+				"curEntry.getAssetRenderer().getAssetObject() />",
+				"${objectEntry.getTitleValue(locale.toString())}</#list>"),
+			migratedDDMTemplate.getScript());
 
 		ddmTemplate = _ddmTemplateLocalService.getTemplate(
 			ddmTemplate.getTemplateId());
@@ -3077,8 +3106,7 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 					ddmTemplate.getTemplateKey(),
 					"), which calls getArticleId on web content articles")));
 
-		ddmTemplate = _ddmTemplateLocalService.getTemplate(
-			ddmTemplate.getTemplateId());
+		ddmTemplate = _getMigratedWidgetTemplate(ddmTemplate);
 
 		Assert.assertEquals(
 			StringBundler.concat(
@@ -3149,6 +3177,8 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 		Assert.assertFalse(
 			statusMessage, statusMessage.contains("must be adapted"));
 
+		ddmTemplate = _getMigratedWidgetTemplate(ddmTemplate);
+
 		Assert.assertEquals(
 			title + StringPool.PIPE + description,
 			_renderAssetPublisherWidgetTemplate(
@@ -3203,7 +3233,12 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 		Assert.assertTrue(
 			statusMessage,
 			statusMessage.contains(
-				"reads Web Content or Blogs APIs and must be adapted"));
+				"which was copied for the migrated blog entries as "));
+
+		DDMTemplate migratedDDMTemplate = _getMigratedWidgetTemplate(
+			ddmTemplate);
+
+		Assert.assertNotEquals(script, migratedDDMTemplate.getScript());
 
 		ddmTemplate = _ddmTemplateLocalService.getTemplate(
 			ddmTemplate.getTemplateId());
@@ -3271,8 +3306,7 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 		Assert.assertFalse(
 			statusMessage, statusMessage.contains("must be adapted"));
 
-		ddmTemplate = _ddmTemplateLocalService.getTemplate(
-			ddmTemplate.getTemplateId());
+		ddmTemplate = _getMigratedWidgetTemplate(ddmTemplate);
 
 		Assert.assertEquals(
 			StringBundler.concat(
@@ -3406,10 +3440,10 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 					ddmTemplate.getTemplateId(), ", key ",
 					ddmTemplate.getTemplateKey(),
 					"), which calls JournalArticleLocalService.",
-					"getArticlesCount, which cannot be rewritten")));
+					"getArticlesCount, which has no replacement for object ",
+					"entries")));
 
-		ddmTemplate = _ddmTemplateLocalService.getTemplate(
-			ddmTemplate.getTemplateId());
+		ddmTemplate = _getMigratedWidgetTemplate(ddmTemplate);
 
 		Assert.assertEquals(
 			StringBundler.concat(
@@ -3778,11 +3812,35 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 
 		Layout draftLayout = layout.fetchDraftLayout();
 
+		String instanceId = RandomTestUtil.randomString();
+
 		String portletId = PortletIdCodec.encode(
-			JournalContentPortletKeys.JOURNAL_CONTENT,
-			RandomTestUtil.randomString());
+			JournalContentPortletKeys.JOURNAL_CONTENT, instanceId);
+
+		Map<Long, Long> fragmentEntryLinkIds = new HashMap<>();
 
 		for (Layout curLayout : new Layout[] {layout, draftLayout}) {
+			FragmentEntryLink fragmentEntryLink =
+				_fragmentEntryLinkLocalService.addFragmentEntryLink(
+					null, TestPropsValues.getUserId(), _group.getGroupId(),
+					null, null, null,
+					_segmentsExperienceLocalService.
+						fetchDefaultSegmentsExperienceId(curLayout.getPlid()),
+					curLayout.getPlid(), StringPool.BLANK, StringPool.BLANK,
+					StringPool.BLANK, StringPool.BLANK,
+					JSONUtil.put(
+						"instanceId", instanceId
+					).put(
+						"portletId", JournalContentPortletKeys.JOURNAL_CONTENT
+					).toString(),
+					instanceId, 0, null, FragmentConstants.TYPE_PORTLET,
+					ServiceContextTestUtil.getServiceContext(
+						_group.getGroupId()));
+
+			fragmentEntryLinkIds.put(
+				curLayout.getPlid(),
+				fragmentEntryLink.getFragmentEntryLinkId());
+
 			PortletPreferences portletPreferences =
 				LayoutTestUtil.getPortletPreferences(curLayout, portletId);
 
@@ -3799,13 +3857,46 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 			WorkflowConstants.STATUS_APPROVED,
 			ServiceContextTestUtil.getServiceContext(_group.getGroupId()));
 
-		_assertSuccessful(_execute(_group.getGroupId(), true));
+		Role guestRole = _roleLocalService.getRole(
+			_group.getCompanyId(), RoleConstants.GUEST);
 
-		String newPortletId = PortletIdCodec.encode(
-			_CMS_CONTENT_DISPLAY_PORTLET_NAME,
-			PortletIdCodec.decodeInstanceId(portletId));
+		_resourcePermissionLocalService.setResourcePermissions(
+			_group.getCompanyId(), JournalContentPortletKeys.JOURNAL_CONTENT,
+			ResourceConstants.SCOPE_INDIVIDUAL,
+			PortletPermissionUtil.getPrimaryKey(layout.getPlid(), portletId),
+			HashMapBuilder.put(
+				guestRole.getRoleId(), new String[0]
+			).build());
+
+		BackgroundTaskResult backgroundTaskResult = _execute(
+			_group.getGroupId(), true);
+
+		_assertSuccessful(backgroundTaskResult);
+
+		String statusMessage = backgroundTaskResult.getStatusMessage();
+
+		Assert.assertTrue(
+			statusMessage,
+			statusMessage.contains(
+				StringBundler.concat(
+					"The Web Content Display widget on ",
+					layout.getFriendlyURL(), " (site ",
+					_group.getDescriptiveName(), ", PLID ", layout.getPlid(),
+					") restricted who can view it")));
+		Assert.assertFalse(
+			statusMessage,
+			statusMessage.contains(
+				StringBundler.concat(
+					"The Web Content Display widget on ",
+					draftLayout.getFriendlyURL(), " (site ",
+					_group.getDescriptiveName(), ", PLID ",
+					draftLayout.getPlid(), ") restricted who can view it")));
 
 		ObjectEntry objectEntry = _getObjectEntry(journalArticle);
+
+		ObjectDefinition objectDefinition =
+			_objectDefinitionLocalService.getObjectDefinition(
+				objectEntry.getObjectDefinitionId());
 
 		for (Layout curLayout : new Layout[] {layout, draftLayout}) {
 			Assert.assertNull(
@@ -3814,16 +3905,42 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 					PortletKeys.PREFS_OWNER_TYPE_LAYOUT, curLayout.getPlid(),
 					portletId));
 
-			PortletPreferences portletPreferences =
-				_portletPreferencesLocalService.getPreferences(
-					curLayout.getCompanyId(),
-					PortletKeys.PREFS_OWNER_ID_DEFAULT,
-					PortletKeys.PREFS_OWNER_TYPE_LAYOUT, curLayout.getPlid(),
-					newPortletId);
+			FragmentEntryLink fragmentEntryLink =
+				_fragmentEntryLinkLocalService.getFragmentEntryLink(
+					fragmentEntryLinkIds.get(curLayout.getPlid()));
 
 			Assert.assertEquals(
+				"com.liferay.fragment.internal.renderer." +
+					"ContentObjectFragmentRenderer",
+				fragmentEntryLink.getRendererKey());
+			Assert.assertEquals(
+				FragmentConstants.TYPE_COMPONENT, fragmentEntryLink.getType());
+
+			JSONObject itemSelectorJSONObject =
+				JSONFactoryUtil.createJSONObject(
+					fragmentEntryLink.getEditableValues()
+				).getJSONObject(
+					"com.liferay.fragment.entry.processor.freemarker." +
+						"FreeMarkerFragmentEntryProcessor"
+				).getJSONObject(
+					"itemSelector"
+				);
+
+			Assert.assertEquals(
+				objectDefinition.getClassName(),
+				itemSelectorJSONObject.getString("className"));
+			Assert.assertEquals(
 				String.valueOf(objectEntry.getObjectEntryId()),
-				portletPreferences.getValue("objectEntryId", StringPool.BLANK));
+				itemSelectorJSONObject.getString("classPK"));
+
+			JSONObject templateJSONObject =
+				itemSelectorJSONObject.getJSONObject("template");
+
+			Assert.assertEquals(
+				"com.liferay.template.internal.info.item.renderer." +
+					"TemplateInfoItemTemplatedRenderer",
+				templateJSONObject.getString("infoItemRendererKey"));
+			Assert.assertTrue(templateJSONObject.getLong("templateKey") > 0);
 		}
 
 		draftLayout = _layoutLocalService.getLayout(draftLayout.getPlid());
@@ -3945,6 +4062,53 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 	}
 
 	@Test
+	public void testExecuteWithRewritePagesAndPhaseStatusMessages()
+		throws Exception {
+
+		Bundle bundle = FrameworkUtil.getBundle(
+			CMSMigrationBackgroundTaskExecutorTest.class);
+
+		BundleContext bundleContext = bundle.getBundleContext();
+
+		List<String> phases = new ArrayList<>();
+
+		ServiceRegistration<MessageBusInterceptor> serviceRegistration =
+			bundleContext.registerService(
+				MessageBusInterceptor.class,
+				(messageBus, destinationName, message) -> {
+					if (Objects.equals(
+							destinationName,
+							DestinationNames.BACKGROUND_TASK_STATUS) &&
+						Objects.equals(
+							message.getString("messageType"), "phase")) {
+
+						phases.add(message.getString("phase"));
+					}
+
+					return false;
+				},
+				null);
+
+		try (SafeCloseable safeCloseable =
+				BackgroundTaskThreadLocal.setBackgroundTaskIdWithSafeCloseable(
+					RandomTestUtil.randomLong())) {
+
+			_assertSuccessful(_execute(_group.getGroupId(), true));
+		}
+		finally {
+			serviceRegistration.unregister();
+		}
+
+		Assert.assertEquals(
+			Arrays.asList(
+				"folders", "file-entries", "journal-articles", "templates",
+				"blogs-entries", "display-page-templates", "pages",
+				"navigation-menu-items", "templates", "widget-templates",
+				"cleanup"),
+			phases);
+	}
+
+	@Test
 	public void testExecuteWithRewritePagesAndPortletPermissions()
 		throws Exception {
 
@@ -3988,6 +4152,73 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 		_assertPortletPermissions(
 			guestRole, true, defaultPermissionsLayout,
 			defaultPermissionsPortletId, siteMemberRole, true);
+	}
+
+	@Test
+	public void testExecuteWithRewritePagesAndWebContentWithoutTemplate()
+		throws Exception {
+
+		DDMStructure ddmStructure = DDMStructureTestUtil.addStructure(
+			_group.getGroupId(), JournalArticle.class.getName(),
+			DDMFormTestUtil.createDDMForm("name"));
+
+		String name = RandomTestUtil.randomString();
+
+		JournalArticle journalArticle =
+			JournalTestUtil.addArticleWithXMLContent(
+				_group.getGroupId(),
+				StringBundler.concat(
+					"<root available-locales=\"en_US\" ",
+					"default-locale=\"en_US\">",
+					_getDynamicElement(
+						name, "name", DDMFormFieldTypeConstants.TEXT),
+					"</root>"),
+				ddmStructure.getStructureKey(), null);
+
+		Assert.assertTrue(Validator.isNull(journalArticle.getDDMTemplateKey()));
+
+		Layout layout = LayoutTestUtil.addTypePortletLayout(_group);
+
+		String portletId = _addJournalContentPortlet(layout, journalArticle);
+
+		_assertSuccessful(_execute(_group.getGroupId(), true));
+
+		ObjectEntry objectEntry = _getObjectEntry(journalArticle);
+
+		PortletPreferences portletPreferences =
+			_portletPreferencesLocalService.getPreferences(
+				layout.getCompanyId(), PortletKeys.PREFS_OWNER_ID_DEFAULT,
+				PortletKeys.PREFS_OWNER_TYPE_LAYOUT, layout.getPlid(),
+				PortletIdCodec.encode(
+					AssetPublisherPortletKeys.ASSET_PUBLISHER,
+					PortletIdCodec.decodeInstanceId(portletId)));
+
+		_assertContentDisplayAssetPublisher(objectEntry, portletPreferences);
+
+		TemplateEntry templateEntry =
+			_templateEntryLocalService.getTemplateEntryByExternalReferenceCode(
+				"CMS_MIGRATION_DEFAULT_DDM_TEMPLATE_" +
+					ddmStructure.getStructureId(),
+				_group.getGroupId());
+
+		Assert.assertEquals(
+			String.valueOf(templateEntry.getTemplateEntryId()),
+			portletPreferences.getValue("templateEntryId", StringPool.BLANK));
+
+		DDMTemplate ddmTemplate = _ddmTemplateLocalService.getDDMTemplate(
+			templateEntry.getDDMTemplateId());
+
+		String script = ddmTemplate.getScript();
+
+		Assert.assertFalse(
+			script, script.contains("cmsMigrationTemplateContextHelper"));
+
+		String content = _renderAssetPublisherWidgetTemplate(
+			layout, objectEntry, "CMS-MIGRATION-CONTENT-DISPLAY");
+
+		Assert.assertTrue(
+			content, content.contains("class=\"journal-content-article\""));
+		Assert.assertTrue(content, content.contains(name));
 	}
 
 	@Test
@@ -4865,6 +5096,29 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 		return _addWidgetTemplate(_group.getGroupId(), script);
 	}
 
+	private void _assertContentDisplayAssetPublisher(
+		ObjectEntry objectEntry, PortletPreferences portletPreferences) {
+
+		String assetEntryXml = portletPreferences.getValue(
+			"assetEntryXml", StringPool.BLANK);
+
+		Assert.assertTrue(
+			assetEntryXml, assetEntryXml.contains(objectEntry.getUuid()));
+
+		Assert.assertEquals(
+			PortletDisplayTemplate.DISPLAY_STYLE_PREFIX +
+				"CMS-MIGRATION-CONTENT-DISPLAY",
+			portletPreferences.getValue("displayStyle", StringPool.BLANK));
+		Assert.assertEquals(
+			"manual",
+			portletPreferences.getValue("selectionStyle", StringPool.BLANK));
+
+		long templateEntryId = GetterUtil.getLong(
+			portletPreferences.getValue("templateEntryId", null));
+
+		Assert.assertTrue(templateEntryId > 0);
+	}
+
 	private void _assertNotSearchable(ObjectEntry objectEntry)
 		throws Exception {
 
@@ -4924,19 +5178,21 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 		String newPrimKey = PortletPermissionUtil.getPrimaryKey(
 			layout.getPlid(),
 			PortletIdCodec.encode(
-				_CMS_CONTENT_DISPLAY_PORTLET_NAME,
+				AssetPublisherPortletKeys.ASSET_PUBLISHER,
 				PortletIdCodec.decodeInstanceId(oldPortletId)));
 
 		Assert.assertEquals(
 			guestRoleView,
 			_resourcePermissionLocalService.hasResourcePermission(
-				layout.getCompanyId(), _CMS_CONTENT_DISPLAY_PORTLET_NAME,
+				layout.getCompanyId(),
+				AssetPublisherPortletKeys.ASSET_PUBLISHER,
 				ResourceConstants.SCOPE_INDIVIDUAL, newPrimKey,
 				guestRole.getRoleId(), ActionKeys.VIEW));
 		Assert.assertEquals(
 			siteMemberRoleView,
 			_resourcePermissionLocalService.hasResourcePermission(
-				layout.getCompanyId(), _CMS_CONTENT_DISPLAY_PORTLET_NAME,
+				layout.getCompanyId(),
+				AssetPublisherPortletKeys.ASSET_PUBLISHER,
 				ResourceConstants.SCOPE_INDIVIDUAL, newPrimKey,
 				siteMemberRole.getRoleId(), ActionKeys.VIEW));
 	}
@@ -5266,6 +5522,14 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 		return itemObjectEntries;
 	}
 
+	private DDMTemplate _getMigratedWidgetTemplate(DDMTemplate ddmTemplate)
+		throws Exception {
+
+		return _ddmTemplateLocalService.getDDMTemplateByExternalReferenceCode(
+			"CMS_MIGRATION_WIDGET_TEMPLATE_" + ddmTemplate.getTemplateId(),
+			_group.getGroupId());
+	}
+
 	private MockHttpServletRequest _getMockHttpServletRequest(Layout layout)
 		throws Exception {
 
@@ -5478,7 +5742,7 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 		throws Exception {
 
 		return _renderAssetPublisherWidgetTemplate(
-			blogsEntry, layout, "CMS-MIGRATION-BLOGS");
+			blogsEntry, layout, "CMS-MIGRATION-CONTENT-DISPLAY");
 	}
 
 	private String _renderAssetPublisherWidgetTemplate(
@@ -5600,10 +5864,6 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 			_depotEntry = depotEntry;
 		}
 	}
-
-	private static final String _CMS_CONTENT_DISPLAY_PORTLET_NAME =
-		"com_liferay_cms_migration_web_internal_portlet_" +
-			"CMSContentDisplayPortlet";
 
 	private static final String _PID_BLOGS_PORTLET_INSTANCE_CONFIGURATION =
 		"com.liferay.blogs.web.internal.configuration." +

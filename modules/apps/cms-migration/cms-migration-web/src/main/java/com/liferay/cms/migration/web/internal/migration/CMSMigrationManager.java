@@ -123,6 +123,8 @@ public class CMSMigrationManager {
 		try {
 			_migrate(cmsMigrationContext);
 
+			_sendPhase(CMSMigrationConstants.PHASE_CLEANUP, 0);
+
 			_objectDefinitionMigrator.deleteUnusedLeftoverJSONObjectFields(
 				cmsMigrationContext);
 			_objectDefinitionMigrator.deleteUnusedLeftoverRepeatableGroups(
@@ -272,7 +274,7 @@ public class CMSMigrationManager {
 		Group sourceGroup = cmsMigrationContext.getSourceGroup();
 
 		if (!sourceGroup.isCompany()) {
-			_widgetTemplateMigrator.migrate(cmsMigrationContext);
+			_migrateWidgetTemplates(cmsMigrationContext);
 
 			return;
 		}
@@ -300,6 +302,20 @@ public class CMSMigrationManager {
 		finally {
 			cmsMigrationContext.setRewriteGroup(sourceGroup);
 		}
+
+		_migrateWidgetTemplates(cmsMigrationContext);
+	}
+
+	private void _migrateWidgetTemplates(
+		CMSMigrationContext cmsMigrationContext) {
+
+		_sendPhase(CMSMigrationConstants.PHASE_TEMPLATES, 0);
+
+		_journalTemplateMigrator.updateTemplateEntryIds(cmsMigrationContext);
+
+		_sendPhase(
+			CMSMigrationConstants.PHASE_WIDGET_TEMPLATES,
+			_widgetTemplateMigrator.getCount());
 
 		_widgetTemplateMigrator.migrate(cmsMigrationContext);
 	}
@@ -441,6 +457,8 @@ public class CMSMigrationManager {
 				);
 			}
 		}
+
+		_sendPhase(CMSMigrationConstants.PHASE_NAVIGATION_MENU_ITEMS, 0);
 
 		_siteNavigationMenuItemReferenceRewriter.rewrite(cmsMigrationContext);
 	}
