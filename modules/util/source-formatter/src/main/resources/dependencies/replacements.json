@@ -6657,6 +6657,16 @@
 		"to": "$2"
 	},
 	{
+		"classNames": [
+			"CPDefinitionLocalService",
+			"CPDefinitionLocalServiceUtil",
+			"CPDefinitionLocalServiceWrapper"
+		],
+		"from": "updateCPDefinition(long paramName, Map<Locale, String> paramName, Map<Locale, String> paramName, Map<Locale, String> paramName, Map<Locale, String> paramName, Map<Locale, String> paramName, Map<Locale, String> paramName, Map<Locale, String> paramName, boolean paramName, boolean paramName, boolean paramName, boolean paramName, double paramName, double paramName, double paramName, double paramName, double paramName, long paramName, boolean paramName, boolean paramName, String paramName, boolean paramName, int paramName, int paramName, int paramName, int paramName, int paramName, int paramName, int paramName, int paramName, int paramName, int paramName, boolean paramName, ServiceContext paramName)",
+		"issueKey": "LPD-119331",
+		"to": "updateCPDefinition(param#0#, param#17#, false, false, param#20#, param#15#, param#3#, param#23#, param#25#, param#26#, param#22#, param#24#, param#28#, param#30#, param#31#, param#27#, param#29#, param#10#, param#14#, param#8#, param#6#, param#7#, param#5#, param#1#, param#32#, param#21#, param#11#, param#9#, param#12#, param#2#, param#18#, param#19#, param#4#, param#16#, param#13#, param#33#)"
+	},
+	{
 		"from": "regex:MultiVMPoolUtil\\s*.\\s*getPortalCache\\(\\s*(?<prefixMethodName>[\\s\\S]*?)\\)",
 		"issueKey": "LPS-153962",
 		"newImports": [
