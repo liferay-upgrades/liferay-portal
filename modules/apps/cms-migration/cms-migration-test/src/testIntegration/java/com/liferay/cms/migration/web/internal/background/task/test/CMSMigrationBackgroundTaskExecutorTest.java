@@ -437,6 +437,11 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 			objectEntry.getModelClassName(), objectEntry.getObjectEntryId(),
 			_role, ActionKeys.VIEW);
 
+		Role guestRole = _roleLocalService.getRole(
+			_group.getGroupId(), RoleConstants.GUEST);
+
+		Assert.assertTrue(_hasViewResourcePermission(objectEntry, guestRole));
+
 		_assertSuccessful(_execute(_group.getGroupId(), false));
 
 		Assert.assertTrue(_hasViewResourcePermission(objectEntry, _role));
