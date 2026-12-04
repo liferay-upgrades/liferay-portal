@@ -116,6 +116,12 @@ public class CMSMigrationManager {
 	public void migrate(CMSMigrationContext cmsMigrationContext)
 		throws Exception {
 
+		if (cmsMigrationContext.isDryRun()) {
+			_plan(cmsMigrationContext);
+
+			return;
+		}
+
 		boolean indexReadOnly = IndexStatusManagerThreadLocal.isIndexReadOnly();
 
 		IndexStatusManagerThreadLocal.setIndexReadOnly(true);
@@ -302,6 +308,40 @@ public class CMSMigrationManager {
 		}
 
 		_widgetTemplateMigrator.migrate(cmsMigrationContext);
+	}
+
+	private void _plan(CMSMigrationContext cmsMigrationContext)
+		throws Exception {
+
+		_sendPhase(CMSMigrationConstants.PHASE_FOLDERS, 0);
+
+		if (cmsMigrationContext.isMigrateFileEntries()) {
+			_folderMigrator.planDLFolders(cmsMigrationContext);
+		}
+
+		if (cmsMigrationContext.isMigrateBlogsEntries() ||
+			cmsMigrationContext.isMigrateJournalArticles()) {
+
+			_folderMigrator.planJournalFolders(cmsMigrationContext);
+		}
+
+		if (cmsMigrationContext.isMigrateFileEntries()) {
+			_sendPhase(
+				CMSMigrationConstants.PHASE_FILE_ENTRIES,
+				_fileEntryMigrator.getCount(cmsMigrationContext));
+
+			_fileEntryMigrator.planAll(cmsMigrationContext);
+		}
+
+		if (cmsMigrationContext.isMigrateJournalArticles()) {
+			_sendPhase(
+				CMSMigrationConstants.PHASE_JOURNAL_ARTICLES,
+				_journalArticleMigrator.getJournalArticleResources(
+					cmsMigrationContext
+				).size());
+
+			_journalArticleMigrator.planAll(cmsMigrationContext);
+		}
 	}
 
 	private void _rewriteContentLinks(CMSMigrationContext cmsMigrationContext) {

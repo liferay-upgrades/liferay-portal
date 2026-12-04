@@ -45,6 +45,7 @@ import com.liferay.journal.constants.JournalArticleConstants;
 import com.liferay.journal.constants.JournalContentPortletKeys;
 import com.liferay.journal.constants.JournalFolderConstants;
 import com.liferay.journal.model.JournalArticle;
+import com.liferay.journal.model.JournalFolder;
 import com.liferay.journal.service.JournalArticleLocalService;
 import com.liferay.journal.test.util.JournalTestUtil;
 import com.liferay.layout.constants.LayoutTypeSettingsConstants;
@@ -54,6 +55,7 @@ import com.liferay.layout.page.template.service.LayoutPageTemplateEntryLocalServ
 import com.liferay.layout.test.util.ContentLayoutTestUtil;
 import com.liferay.layout.test.util.LayoutTestUtil;
 import com.liferay.list.type.model.ListTypeEntry;
+import com.liferay.list.type.service.ListTypeDefinitionLocalService;
 import com.liferay.object.constants.ObjectDefinitionConstants;
 import com.liferay.object.constants.ObjectEntryFolderConstants;
 import com.liferay.object.constants.ObjectFieldConstants;
@@ -541,6 +543,276 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 		finally {
 			_deleteDepotEntry(depotEntry);
 		}
+	}
+
+	@Test
+	public void testExecuteWithDryRun() throws Exception {
+		_addFileEntry(StringPool.BLANK);
+
+		JournalTestUtil.addArticle(
+			_group.getGroupId(),
+			JournalFolderConstants.DEFAULT_PARENT_FOLDER_ID);
+
+		_assertSuccessful(
+			_execute(
+				HashMapBuilder.<String, Serializable>put(
+					"depotEntryId", _depotEntry.getDepotEntryId()
+				).put(
+					"dryRun", true
+				).put(
+					"migrateFileEntries", true
+				).put(
+					"migrateJournalArticles", true
+				).put(
+					"rewritePages", true
+				).put(
+					"sourceGroupId", _group.getGroupId()
+				).build()));
+
+		Assert.assertNull(
+			_depotEntryGroupRelLocalService.
+				fetchDepotEntryGroupRelByDepotEntryIdToGroupId(
+					_depotEntry.getDepotEntryId(), _group.getGroupId()));
+		Assert.assertEquals(
+			_originalObjectDefinitionIds, _getObjectDefinitionIds());
+
+		_assertSuccessful(
+			_execute(
+				HashMapBuilder.<String, Serializable>put(
+					"dryRun", true
+				).put(
+					"migrateFileEntries", true
+				).put(
+					"migrateJournalArticles", true
+				).put(
+					"sourceGroupId", _group.getGroupId()
+				).build()));
+
+		Assert.assertEquals(
+			_originalObjectDefinitionIds, _getObjectDefinitionIds());
+	}
+
+	@Test
+	public void testExecuteWithDryRunAndDDMStructureWarnings()
+		throws Exception {
+
+		DDMForm ddmForm = DDMFormTestUtil.createDDMForm();
+
+		DDMFormField choiceDDMFormField = DDMFormTestUtil.createDDMFormField(
+			"choice", "choice", DDMFormFieldTypeConstants.SELECT, "string",
+			false, false, false);
+
+		DDMFormFieldOptions ddmFormFieldOptions =
+			choiceDDMFormField.getDDMFormFieldOptions();
+
+		String optionValue = RandomTestUtil.randomString();
+
+		ddmFormFieldOptions.addOptionLabel(
+			optionValue, LocaleUtil.US, optionValue);
+		ddmFormFieldOptions.addOptionLabel(
+			optionValue + StringPool.DASH, LocaleUtil.US, optionValue);
+
+		ddmForm.addDDMFormField(choiceDDMFormField);
+
+		DDMFormField fieldsetDDMFormField = DDMFormTestUtil.createDDMFormField(
+			"fieldset", "fieldset", DDMFormFieldTypeConstants.FIELDSET,
+			StringPool.BLANK, false, true, false);
+
+		fieldsetDDMFormField.addNestedDDMFormField(
+			DDMFormTestUtil.createDDMFormField(
+				"color", "color", DDMFormFieldTypeConstants.COLOR, "string",
+				false, false, false));
+
+		ddmForm.addDDMFormField(fieldsetDDMFormField);
+
+		DDMStructure ddmStructure = DDMStructureTestUtil.addStructure(
+			_group.getGroupId(), JournalArticle.class.getName(), ddmForm);
+
+		JournalTestUtil.addArticleWithXMLContent(
+			_group.getGroupId(),
+			StringBundler.concat(
+				"<root available-locales=\"en_US\" ",
+				"default-locale=\"en_US\">",
+				_getDynamicElement(
+					optionValue, "choice", DDMFormFieldTypeConstants.SELECT),
+				_getDynamicElement(
+					null, "fieldset", DDMFormFieldTypeConstants.FIELDSET,
+					_getDynamicElement(
+						RandomTestUtil.randomString(), "color",
+						DDMFormFieldTypeConstants.COLOR)),
+				"</root>"),
+			ddmStructure.getStructureKey(), null);
+
+		BackgroundTaskResult backgroundTaskResult = _execute(
+			HashMapBuilder.<String, Serializable>put(
+				"dryRun", true
+			).put(
+				"migrateJournalArticles", true
+			).put(
+				"migrateRepeatableFields", true
+			).put(
+				"sourceGroupId", _group.getGroupId()
+			).build());
+
+		_assertSuccessful(backgroundTaskResult);
+
+		Assert.assertEquals(
+			_originalObjectDefinitionIds, _getObjectDefinitionIds());
+		Assert.assertNull(
+			_listTypeDefinitionLocalService.
+				fetchListTypeDefinitionByExternalReferenceCode(
+					"CMS_MIGRATION_LIST_TYPE_" + ddmStructure.getStructureId() +
+						"_choice",
+					_group.getCompanyId()));
+
+		String warningsJSON = _getWarningsJSON(backgroundTaskResult);
+
+		Assert.assertTrue(
+			warningsJSON,
+			warningsJSON.contains(
+				"Skipped duplicate option " + optionValue + StringPool.DASH));
+		Assert.assertTrue(
+			warningsJSON,
+			warningsJSON.contains(
+				StringBundler.concat(
+					"Migrated the repeatable field fieldsetFieldSet of the ",
+					"structure ", ddmStructure.getStructureKey(),
+					" as JSON because it contains unsupported field types")));
+
+		backgroundTaskResult = _execute(_group.getGroupId(), true, false);
+
+		_assertSuccessful(backgroundTaskResult);
+
+		Assert.assertEquals(
+			_getWarningsJSON(backgroundTaskResult), warningsJSON);
+	}
+
+	@Test
+	public void testExecuteWithDryRunAndLongFolderNames() throws Exception {
+		int maxLength = ModelHintsUtil.getMaxLength(
+			ObjectEntryFolder.class.getName(), "name");
+
+		String dlFolderName = RandomTestUtil.randomString(maxLength + 1);
+
+		Folder folder = _dlAppLocalService.addFolder(
+			null, TestPropsValues.getUserId(), _group.getGroupId(),
+			DLFolderConstants.DEFAULT_PARENT_FOLDER_ID, dlFolderName,
+			StringPool.BLANK,
+			ServiceContextTestUtil.getServiceContext(_group.getGroupId()));
+
+		String nestedDLFolderName = RandomTestUtil.randomString(maxLength + 1);
+
+		Folder nestedFolder = _dlAppLocalService.addFolder(
+			null, TestPropsValues.getUserId(), _group.getGroupId(),
+			folder.getFolderId(), nestedDLFolderName, StringPool.BLANK,
+			ServiceContextTestUtil.getServiceContext(_group.getGroupId()));
+
+		String journalFolderName = RandomTestUtil.randomString(maxLength + 1);
+
+		JournalFolder journalFolder = JournalTestUtil.addFolder(
+			_group.getGroupId(),
+			JournalFolderConstants.DEFAULT_PARENT_FOLDER_ID, journalFolderName);
+
+		BackgroundTaskResult backgroundTaskResult = _execute(
+			HashMapBuilder.<String, Serializable>put(
+				"depotEntryId", _depotEntry.getDepotEntryId()
+			).put(
+				"dryRun", true
+			).put(
+				"migrateFileEntries", true
+			).put(
+				"migrateJournalArticles", true
+			).put(
+				"sourceGroupId", _group.getGroupId()
+			).build());
+
+		_assertSuccessful(backgroundTaskResult);
+
+		Assert.assertNull(
+			_objectEntryFolderLocalService.
+				fetchObjectEntryFolderByExternalReferenceCode(
+					"CMS_MIGRATION_DL_FOLDER_" + folder.getFolderId(),
+					_depotEntry.getGroupId(), _group.getCompanyId()));
+		Assert.assertNull(
+			_objectEntryFolderLocalService.
+				fetchObjectEntryFolderByExternalReferenceCode(
+					"CMS_MIGRATION_JOURNAL_FOLDER_" +
+						journalFolder.getFolderId(),
+					_depotEntry.getGroupId(), _group.getCompanyId()));
+
+		String warningsJSON = _getWarningsJSON(backgroundTaskResult);
+
+		for (String name :
+				new String[] {
+					dlFolderName, journalFolderName, nestedDLFolderName
+				}) {
+
+			Assert.assertTrue(
+				warningsJSON,
+				warningsJSON.contains(
+					"Truncated the name of the folder " + name));
+		}
+
+		backgroundTaskResult = _execute(_group.getGroupId(), false);
+
+		_assertSuccessful(backgroundTaskResult);
+
+		Assert.assertEquals(
+			_getWarningsJSON(backgroundTaskResult), warningsJSON);
+
+		ObjectEntryFolder objectEntryFolder =
+			_objectEntryFolderLocalService.
+				getObjectEntryFolderByExternalReferenceCode(
+					"CMS_MIGRATION_DL_FOLDER_" + folder.getFolderId(),
+					_depotEntry.getGroupId(), _group.getCompanyId());
+		ObjectEntryFolder nestedObjectEntryFolder =
+			_objectEntryFolderLocalService.
+				getObjectEntryFolderByExternalReferenceCode(
+					"CMS_MIGRATION_DL_FOLDER_" + nestedFolder.getFolderId(),
+					_depotEntry.getGroupId(), _group.getCompanyId());
+
+		Assert.assertEquals(
+			objectEntryFolder.getObjectEntryFolderId(),
+			nestedObjectEntryFolder.getParentObjectEntryFolderId());
+	}
+
+	@Test
+	public void testExecuteWithDryRunAndMissingFileEntryContent()
+		throws Exception {
+
+		FileEntry fileEntry = _addFileEntry(StringPool.BLANK);
+
+		DLFileEntry dlFileEntry = (DLFileEntry)fileEntry.getModel();
+
+		DLStoreUtil.deleteFile(
+			dlFileEntry.getCompanyId(), dlFileEntry.getDataRepositoryId(),
+			dlFileEntry.getName());
+
+		BackgroundTaskResult backgroundTaskResult = _execute(
+			HashMapBuilder.<String, Serializable>put(
+				"dryRun", true
+			).put(
+				"migrateFileEntries", true
+			).put(
+				"sourceGroupId", _group.getGroupId()
+			).build());
+
+		Assert.assertEquals(
+			BackgroundTaskConstants.STATUS_COMPLETED_WITH_ERRORS,
+			backgroundTaskResult.getStatus());
+
+		Assert.assertEquals(
+			_originalObjectDefinitionIds, _getObjectDefinitionIds());
+
+		String errorsJSON = _getErrorsJSON(backgroundTaskResult);
+
+		Assert.assertTrue(
+			errorsJSON,
+			errorsJSON.contains(
+				"Unable to migrate the document " + fileEntry.getTitle()));
+
+		Assert.assertEquals(
+			_getErrorsJSON(_execute(_group.getGroupId(), false)), errorsJSON);
 	}
 
 	@Test
@@ -5221,6 +5493,15 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 		return sb.toString();
 	}
 
+	private String _getErrorsJSON(BackgroundTaskResult backgroundTaskResult)
+		throws Exception {
+
+		JSONObject jsonObject = JSONFactoryUtil.createJSONObject(
+			backgroundTaskResult.getStatusMessage());
+
+		return String.valueOf(jsonObject.getJSONArray("errors"));
+	}
+
 	private String _getFileEntryData(FileEntry fileEntry) {
 		return JSONUtil.put(
 			"alt", StringPool.BLANK
@@ -5355,6 +5636,15 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 		sb.append("</root>");
 
 		return sb.toString();
+	}
+
+	private String _getWarningsJSON(BackgroundTaskResult backgroundTaskResult)
+		throws Exception {
+
+		JSONObject jsonObject = JSONFactoryUtil.createJSONObject(
+			backgroundTaskResult.getStatusMessage());
+
+		return String.valueOf(jsonObject.getJSONArray("warnings"));
 	}
 
 	private boolean _hasViewResourcePermission(
@@ -5670,6 +5960,9 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 	@Inject
 	private LayoutPageTemplateEntryLocalService
 		_layoutPageTemplateEntryLocalService;
+
+	@Inject
+	private ListTypeDefinitionLocalService _listTypeDefinitionLocalService;
 
 	private ObjectDefinition _objectDefinition;
 

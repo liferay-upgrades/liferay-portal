@@ -69,6 +69,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -333,22 +334,24 @@ public class ObjectDefinitionMigrator {
 		List<ObjectField> objectFields = new ArrayList<>(
 			_getSystemObjectFields());
 
-		DDMForm ddmForm = ddmStructure.getFullHierarchyDDMForm();
-
 		List<DDMFormField> repeatableGroupDDMFormFields = new ArrayList<>();
 
 		List<DDMFormField> ddmFormFields = _partitionAndReportDDMFormFields(
-			cmsMigrationContext, ddmStructure, 0,
-			CMSMigrationDDMFormFieldUtil.getLeafDDMFormFields(
-				ddmForm.getDDMFormFields()),
-			repeatableGroupDDMFormFields);
+			cmsMigrationContext, ddmStructure, repeatableGroupDDMFormFields);
 
 		String listTypeKey = String.valueOf(ddmStructure.getStructureId());
+
+		Map<ObjectField, List<ListTypeEntry>> listTypeEntriesMap =
+			new LinkedHashMap<>();
 
 		objectFields.addAll(
 			_getDDMFormObjectFields(
 				cmsMigrationContext, ddmFormFields,
-				Collections.singletonList(ddmStructure), listTypeKey));
+				Collections.singletonList(ddmStructure), listTypeEntriesMap,
+				listTypeKey));
+
+		_addListTypeDefinitions(
+			cmsMigrationContext, listTypeEntriesMap, listTypeKey);
 
 		Map<Locale, String> nameMap = ddmStructure.getNameMap();
 
@@ -414,29 +417,19 @@ public class ObjectDefinitionMigrator {
 				CMSMigrationConstants.OBJECT_FIELD_NAME_FILE));
 
 		if (dlFileEntryType != null) {
-			List<DDMFormField> ddmFormFields = new ArrayList<>();
-			List<DDMStructure> ddmStructures = new ArrayList<>();
-
-			for (com.liferay.dynamic.data.mapping.kernel.DDMStructure
-					kernelDDMStructure : dlFileEntryType.getDDMStructures()) {
-
-				DDMStructure ddmStructure =
-					_ddmStructureLocalService.getDDMStructure(
-						kernelDDMStructure.getStructureId());
-
-				DDMForm ddmForm = ddmStructure.getFullHierarchyDDMForm();
-
-				ddmFormFields.addAll(ddmForm.getDDMFormFields());
-
-				ddmStructures.add(ddmStructure);
-			}
+			List<DDMStructure> ddmStructures = _getDDMStructures(
+				dlFileEntryType);
+			Map<ObjectField, List<ListTypeEntry>> listTypeEntriesMap =
+				new LinkedHashMap<>();
+			String listTypeKey = "DLFileEntryType" + fileEntryTypeId;
 
 			objectFields.addAll(
 				_getDDMFormObjectFields(
-					cmsMigrationContext,
-					CMSMigrationDDMFormFieldUtil.getLeafDDMFormFields(
-						ddmFormFields),
-					ddmStructures, "DLFileEntryType" + fileEntryTypeId));
+					cmsMigrationContext, _getLeafDDMFormFields(ddmStructures),
+					ddmStructures, listTypeEntriesMap, listTypeKey));
+
+			_addListTypeDefinitions(
+				cmsMigrationContext, listTypeEntriesMap, listTypeKey);
 		}
 
 		objectDefinition = _getOrAddObjectDefinition(
@@ -452,6 +445,82 @@ public class ObjectDefinitionMigrator {
 			DLFileEntry.class.getName(), fileEntryTypeId, objectDefinition);
 
 		return objectDefinition;
+	}
+
+	public void planDDMStructureObjectDefinition(
+		CMSMigrationContext cmsMigrationContext, DDMStructure ddmStructure) {
+
+		if (cmsMigrationContext.hasPlannedObjectDefinition(
+				JournalArticle.class.getName(),
+				ddmStructure.getStructureId())) {
+
+			return;
+		}
+
+		String listTypeKey = String.valueOf(ddmStructure.getStructureId());
+		List<DDMFormField> repeatableGroupDDMFormFields = new ArrayList<>();
+
+		_getDDMFormObjectFields(
+			cmsMigrationContext,
+			_partitionAndReportDDMFormFields(
+				cmsMigrationContext, ddmStructure,
+				repeatableGroupDDMFormFields),
+			Collections.singletonList(ddmStructure), new LinkedHashMap<>(),
+			listTypeKey);
+
+		_planRepeatableGroups(
+			cmsMigrationContext, ddmStructure, 0, listTypeKey,
+			repeatableGroupDDMFormFields);
+
+		cmsMigrationContext.addDDMStructure(ddmStructure);
+		cmsMigrationContext.addPlannedObjectDefinition(
+			JournalArticle.class.getName(), ddmStructure.getStructureId());
+	}
+
+	public void planDLFileEntryTypeObjectDefinition(
+			CMSMigrationContext cmsMigrationContext,
+			DLFileEntryType dlFileEntryType)
+		throws PortalException {
+
+		if ((dlFileEntryType == null) ||
+			cmsMigrationContext.hasPlannedObjectDefinition(
+				DLFileEntry.class.getName(),
+				dlFileEntryType.getFileEntryTypeId())) {
+
+			return;
+		}
+
+		List<DDMStructure> ddmStructures = _getDDMStructures(dlFileEntryType);
+
+		_getDDMFormObjectFields(
+			cmsMigrationContext, _getLeafDDMFormFields(ddmStructures),
+			ddmStructures, new LinkedHashMap<>(),
+			"DLFileEntryType" + dlFileEntryType.getFileEntryTypeId());
+
+		cmsMigrationContext.addPlannedObjectDefinition(
+			DLFileEntry.class.getName(), dlFileEntryType.getFileEntryTypeId());
+	}
+
+	private void _addListTypeDefinitions(
+			CMSMigrationContext cmsMigrationContext,
+			Map<ObjectField, List<ListTypeEntry>> listTypeEntriesMap,
+			String listTypeKey)
+		throws PortalException {
+
+		for (Map.Entry<ObjectField, List<ListTypeEntry>> entry :
+				listTypeEntriesMap.entrySet()) {
+
+			ObjectField objectField = entry.getKey();
+
+			ListTypeDefinition listTypeDefinition = _getOrAddListTypeDefinition(
+				cmsMigrationContext,
+				_getListTypeDefinitionExternalReferenceCode(
+					listTypeKey, objectField.getName()),
+				objectField.getLabelMap(), entry.getValue());
+
+			objectField.setListTypeDefinitionId(
+				listTypeDefinition.getListTypeDefinitionId());
+		}
 	}
 
 	private void _addMissingObjectFields(
@@ -509,14 +578,9 @@ public class ObjectDefinitionMigrator {
 			List<DDMFormField> nestedRepeatableGroupDDMFormFields =
 				new ArrayList<>();
 
-			List<DDMFormField> itemDDMFormFields =
-				_partitionAndReportDDMFormFields(
-					cmsMigrationContext, ddmStructure, depth + 1,
-					CMSMigrationDDMFormFieldUtil.getLeafDDMFormFields(
-						ListUtil.fromArray(
-							CMSMigrationDDMFormFieldUtil.
-								getNonrepeatableDDMFormField(ddmFormField))),
-					nestedRepeatableGroupDDMFormFields);
+			List<DDMFormField> itemDDMFormFields = _getItemDDMFormFields(
+				cmsMigrationContext, ddmFormField, ddmStructure, depth,
+				nestedRepeatableGroupDDMFormFields);
 
 			ObjectDefinition repeatableGroupObjectDefinition =
 				_getOrAddRepeatableGroupObjectDefinition(
@@ -703,10 +767,10 @@ public class ObjectDefinitionMigrator {
 	}
 
 	private List<ObjectField> _getDDMFormObjectFields(
-			CMSMigrationContext cmsMigrationContext,
-			List<DDMFormField> ddmFormFields, List<DDMStructure> ddmStructures,
-			String listTypeKey)
-		throws PortalException {
+		CMSMigrationContext cmsMigrationContext,
+		List<DDMFormField> ddmFormFields, List<DDMStructure> ddmStructures,
+		Map<ObjectField, List<ListTypeEntry>> listTypeEntriesMap,
+		String listTypeKey) {
 
 		List<ObjectField> objectFields = new ArrayList<>();
 
@@ -759,19 +823,49 @@ public class ObjectDefinitionMigrator {
 				false);
 
 			if (CMSMigrationDDMFormFieldUtil.isOptionsField(ddmFormField)) {
-				ListTypeDefinition listTypeDefinition =
-					_getOrAddListTypeDefinition(
+				listTypeEntriesMap.put(
+					objectField,
+					_getListTypeEntries(
 						cmsMigrationContext, ddmFormField, ddmStructures,
-						labelMap, listTypeKey);
-
-				objectField.setListTypeDefinitionId(
-					listTypeDefinition.getListTypeDefinitionId());
+						_getListTypeDefinitionExternalReferenceCode(
+							listTypeKey, name)));
 			}
 
 			objectFields.add(objectField);
 		}
 
 		return objectFields;
+	}
+
+	private List<DDMStructure> _getDDMStructures(
+			DLFileEntryType dlFileEntryType)
+		throws PortalException {
+
+		List<DDMStructure> ddmStructures = new ArrayList<>();
+
+		for (com.liferay.dynamic.data.mapping.kernel.DDMStructure
+				kernelDDMStructure : dlFileEntryType.getDDMStructures()) {
+
+			ddmStructures.add(
+				_ddmStructureLocalService.getDDMStructure(
+					kernelDDMStructure.getStructureId()));
+		}
+
+		return ddmStructures;
+	}
+
+	private List<DDMFormField> _getItemDDMFormFields(
+		CMSMigrationContext cmsMigrationContext, DDMFormField ddmFormField,
+		DDMStructure ddmStructure, int depth,
+		List<DDMFormField> nestedRepeatableGroupDDMFormFields) {
+
+		return _partitionAndReportDDMFormFields(
+			cmsMigrationContext, ddmStructure, depth + 1,
+			CMSMigrationDDMFormFieldUtil.getLeafDDMFormFields(
+				ListUtil.fromArray(
+					CMSMigrationDDMFormFieldUtil.getNonrepeatableDDMFormField(
+						ddmFormField))),
+			nestedRepeatableGroupDDMFormFields);
 	}
 
 	private Map<Locale, String> _getLabelMap(
@@ -818,56 +912,31 @@ public class ObjectDefinitionMigrator {
 		).build();
 	}
 
-	private List<ObjectDefinitionSetting> _getObjectDefinitionSettings() {
-		return ListUtil.fromArray(
-			_createObjectDefinitionSetting(
-				ObjectDefinitionSettingConstants.NAME_ACCEPT_ALL_GROUPS,
-				Boolean.TRUE.toString()),
-			_createObjectDefinitionSetting(
-				ObjectDefinitionSettingConstants.NAME_DOMAIN, "space"));
+	private List<DDMFormField> _getLeafDDMFormFields(
+		List<DDMStructure> ddmStructures) {
+
+		List<DDMFormField> ddmFormFields = new ArrayList<>();
+
+		for (DDMStructure ddmStructure : ddmStructures) {
+			DDMForm ddmForm = ddmStructure.getFullHierarchyDDMForm();
+
+			ddmFormFields.addAll(ddmForm.getDDMFormFields());
+		}
+
+		return CMSMigrationDDMFormFieldUtil.getLeafDDMFormFields(ddmFormFields);
 	}
 
-	private long _getObjectEntriesWithValueCount(ObjectField objectField)
-		throws PortalException {
+	private String _getListTypeDefinitionExternalReferenceCode(
+		String listTypeKey, String objectFieldName) {
 
-		ObjectDefinition objectDefinition =
-			_objectDefinitionLocalService.getObjectDefinition(
-				objectField.getObjectDefinitionId());
-
-		DynamicObjectDefinitionTable dynamicObjectDefinitionTable =
-			DynamicObjectDefinitionTableUtil.getDynamicObjectDefinitionTable(
-				Objects.equals(
-					objectField.getDBTableName(),
-					objectDefinition.getExtensionDBTableName()),
-				objectDefinition, _objectFieldLocalService);
-
-		Column<DynamicObjectDefinitionTable, ?> column =
-			dynamicObjectDefinitionTable.getColumn(
-				objectField.getDBColumnName());
-
-		return _objectEntryLocalService.dslQueryCount(
-			DSLQueryFactoryUtil.count(
-			).from(
-				dynamicObjectDefinitionTable
-			).where(
-				DSLFunctionFactoryUtil.castClobText(
-					(Expression<Clob>)column
-				).like(
-					"_%"
-				)
-			));
-	}
-
-	private ListTypeDefinition _getOrAddListTypeDefinition(
-			CMSMigrationContext cmsMigrationContext, DDMFormField ddmFormField,
-			List<DDMStructure> ddmStructures, Map<Locale, String> labelMap,
-			String listTypeKey)
-		throws PortalException {
-
-		String externalReferenceCode = StringBundler.concat(
+		return StringBundler.concat(
 			CMSMigrationConstants.EXTERNAL_REFERENCE_CODE_PREFIX_LIST_TYPE,
-			listTypeKey, StringPool.UNDERLINE,
-			CMSMigrationDDMFormFieldUtil.getObjectFieldName(ddmFormField));
+			listTypeKey, StringPool.UNDERLINE, objectFieldName);
+	}
+
+	private List<ListTypeEntry> _getListTypeEntries(
+		CMSMigrationContext cmsMigrationContext, DDMFormField ddmFormField,
+		List<DDMStructure> ddmStructures, String externalReferenceCode) {
 
 		List<ListTypeEntry> listTypeEntries = new ArrayList<>();
 
@@ -944,6 +1013,55 @@ public class ObjectDefinitionMigrator {
 				}
 			}
 		}
+
+		return listTypeEntries;
+	}
+
+	private List<ObjectDefinitionSetting> _getObjectDefinitionSettings() {
+		return ListUtil.fromArray(
+			_createObjectDefinitionSetting(
+				ObjectDefinitionSettingConstants.NAME_ACCEPT_ALL_GROUPS,
+				Boolean.TRUE.toString()),
+			_createObjectDefinitionSetting(
+				ObjectDefinitionSettingConstants.NAME_DOMAIN, "space"));
+	}
+
+	private long _getObjectEntriesWithValueCount(ObjectField objectField)
+		throws PortalException {
+
+		ObjectDefinition objectDefinition =
+			_objectDefinitionLocalService.getObjectDefinition(
+				objectField.getObjectDefinitionId());
+
+		DynamicObjectDefinitionTable dynamicObjectDefinitionTable =
+			DynamicObjectDefinitionTableUtil.getDynamicObjectDefinitionTable(
+				Objects.equals(
+					objectField.getDBTableName(),
+					objectDefinition.getExtensionDBTableName()),
+				objectDefinition, _objectFieldLocalService);
+
+		Column<DynamicObjectDefinitionTable, ?> column =
+			dynamicObjectDefinitionTable.getColumn(
+				objectField.getDBColumnName());
+
+		return _objectEntryLocalService.dslQueryCount(
+			DSLQueryFactoryUtil.count(
+			).from(
+				dynamicObjectDefinitionTable
+			).where(
+				DSLFunctionFactoryUtil.castClobText(
+					(Expression<Clob>)column
+				).like(
+					"_%"
+				)
+			));
+	}
+
+	private ListTypeDefinition _getOrAddListTypeDefinition(
+			CMSMigrationContext cmsMigrationContext,
+			String externalReferenceCode, Map<Locale, String> labelMap,
+			List<ListTypeEntry> listTypeEntries)
+		throws PortalException {
 
 		ListTypeDefinition listTypeDefinition =
 			_listTypeDefinitionLocalService.
@@ -1041,9 +1159,16 @@ public class ObjectDefinitionMigrator {
 			String listTypeKey, ObjectDefinition objectDefinition)
 		throws PortalException {
 
+		Map<ObjectField, List<ListTypeEntry>> listTypeEntriesMap =
+			new LinkedHashMap<>();
+
 		List<ObjectField> objectFields = _getDDMFormObjectFields(
 			cmsMigrationContext, itemDDMFormFields,
-			Collections.singletonList(ddmStructure), listTypeKey);
+			Collections.singletonList(ddmStructure), listTypeEntriesMap,
+			listTypeKey);
+
+		_addListTypeDefinitions(
+			cmsMigrationContext, listTypeEntriesMap, listTypeKey);
 
 		String externalReferenceCode =
 			CMSMigrationDDMFormFieldUtil.
@@ -1290,6 +1415,42 @@ public class ObjectDefinitionMigrator {
 		}
 
 		return ddmFormFields;
+	}
+
+	private List<DDMFormField> _partitionAndReportDDMFormFields(
+		CMSMigrationContext cmsMigrationContext, DDMStructure ddmStructure,
+		List<DDMFormField> repeatableGroupDDMFormFields) {
+
+		DDMForm ddmForm = ddmStructure.getFullHierarchyDDMForm();
+
+		return _partitionAndReportDDMFormFields(
+			cmsMigrationContext, ddmStructure, 0,
+			CMSMigrationDDMFormFieldUtil.getLeafDDMFormFields(
+				ddmForm.getDDMFormFields()),
+			repeatableGroupDDMFormFields);
+	}
+
+	private void _planRepeatableGroups(
+		CMSMigrationContext cmsMigrationContext, DDMStructure ddmStructure,
+		int depth, String listTypeKey,
+		List<DDMFormField> repeatableGroupDDMFormFields) {
+
+		for (DDMFormField ddmFormField : repeatableGroupDDMFormFields) {
+			List<DDMFormField> nestedRepeatableGroupDDMFormFields =
+				new ArrayList<>();
+
+			_getDDMFormObjectFields(
+				cmsMigrationContext,
+				_getItemDDMFormFields(
+					cmsMigrationContext, ddmFormField, ddmStructure, depth,
+					nestedRepeatableGroupDDMFormFields),
+				Collections.singletonList(ddmStructure), new LinkedHashMap<>(),
+				listTypeKey);
+
+			_planRepeatableGroups(
+				cmsMigrationContext, ddmStructure, depth + 1, listTypeKey,
+				nestedRepeatableGroupDDMFormFields);
+		}
 	}
 
 	private void _registerLeftoverRepeatableGroups(
