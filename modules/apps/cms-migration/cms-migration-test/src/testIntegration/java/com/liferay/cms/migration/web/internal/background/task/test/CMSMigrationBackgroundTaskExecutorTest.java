@@ -544,6 +544,167 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 	}
 
 	@Test
+	public void testExecuteWithDuplicateFolderNames() throws Exception {
+		_anotherGroup = GroupTestUtil.addGroup();
+
+		String folderName1 = RandomTestUtil.randomString();
+
+		Folder folder1 = _dlAppLocalService.addFolder(
+			null, TestPropsValues.getUserId(), _group.getGroupId(),
+			DLFolderConstants.DEFAULT_PARENT_FOLDER_ID, folderName1,
+			StringPool.BLANK,
+			ServiceContextTestUtil.getServiceContext(_group.getGroupId()));
+
+		String folderName2 = RandomTestUtil.randomString();
+
+		_dlAppLocalService.addFolder(
+			null, TestPropsValues.getUserId(), _group.getGroupId(),
+			DLFolderConstants.DEFAULT_PARENT_FOLDER_ID, folderName2,
+			StringPool.BLANK,
+			ServiceContextTestUtil.getServiceContext(_group.getGroupId()));
+
+		String suffix = StringBundler.concat(
+			" (", _anotherGroup.getDescriptiveName(LocaleUtil.getSiteDefault()),
+			")");
+
+		_dlAppLocalService.addFolder(
+			null, TestPropsValues.getUserId(), _group.getGroupId(),
+			DLFolderConstants.DEFAULT_PARENT_FOLDER_ID, folderName2 + suffix,
+			StringPool.BLANK,
+			ServiceContextTestUtil.getServiceContext(_group.getGroupId()));
+
+		Folder folder2 = _dlAppLocalService.addFolder(
+			null, TestPropsValues.getUserId(), _anotherGroup.getGroupId(),
+			DLFolderConstants.DEFAULT_PARENT_FOLDER_ID, folderName1,
+			StringPool.BLANK,
+			ServiceContextTestUtil.getServiceContext(
+				_anotherGroup.getGroupId()));
+		Folder folder3 = _dlAppLocalService.addFolder(
+			null, TestPropsValues.getUserId(), _anotherGroup.getGroupId(),
+			DLFolderConstants.DEFAULT_PARENT_FOLDER_ID, folderName2,
+			StringPool.BLANK,
+			ServiceContextTestUtil.getServiceContext(
+				_anotherGroup.getGroupId()));
+
+		_assertSuccessful(_execute(_group.getGroupId(), false));
+
+		BackgroundTaskResult backgroundTaskResult = _execute(
+			_anotherGroup.getGroupId(), false);
+
+		_assertSuccessful(backgroundTaskResult);
+
+		ObjectEntryFolder objectEntryFolder1 =
+			_objectEntryFolderLocalService.
+				getObjectEntryFolderByExternalReferenceCode(
+					"CMS_MIGRATION_DL_FOLDER_" + folder1.getFolderId(),
+					_depotEntry.getGroupId(), _group.getCompanyId());
+
+		Assert.assertEquals(folderName1, objectEntryFolder1.getName());
+
+		ObjectEntryFolder objectEntryFolder2 =
+			_objectEntryFolderLocalService.
+				getObjectEntryFolderByExternalReferenceCode(
+					"CMS_MIGRATION_DL_FOLDER_" + folder2.getFolderId(),
+					_depotEntry.getGroupId(), _group.getCompanyId());
+
+		String name2 = folderName1 + suffix;
+
+		Assert.assertEquals(name2, objectEntryFolder2.getName());
+		Assert.assertEquals(
+			name2, objectEntryFolder2.getLabel(LocaleUtil.getSiteDefault()));
+
+		String warning2 = StringBundler.concat(
+			"Renamed the folder ", folderName1, " to ", name2,
+			" because the parent folder already has a folder with that name");
+
+		String statusMessage = backgroundTaskResult.getStatusMessage();
+
+		Assert.assertTrue(statusMessage, statusMessage.contains(warning2));
+
+		ObjectEntryFolder objectEntryFolder3 =
+			_objectEntryFolderLocalService.
+				getObjectEntryFolderByExternalReferenceCode(
+					"CMS_MIGRATION_DL_FOLDER_" + folder3.getFolderId(),
+					_depotEntry.getGroupId(), _group.getCompanyId());
+
+		String name3 = folderName2 + StringPool.DASH + folder3.getFolderId();
+
+		Assert.assertEquals(name3, objectEntryFolder3.getName());
+		Assert.assertEquals(
+			name3, objectEntryFolder3.getLabel(LocaleUtil.getSiteDefault()));
+
+		String warning3 = StringBundler.concat(
+			"Renamed the folder ", folderName2, " to ", name3,
+			" because the parent folder already has a folder with that name");
+
+		Assert.assertTrue(statusMessage, statusMessage.contains(warning3));
+
+		backgroundTaskResult = _execute(_anotherGroup.getGroupId(), false);
+
+		_assertSuccessful(backgroundTaskResult);
+
+		statusMessage = backgroundTaskResult.getStatusMessage();
+
+		Assert.assertFalse(statusMessage, statusMessage.contains(warning2));
+		Assert.assertFalse(statusMessage, statusMessage.contains(warning3));
+
+		objectEntryFolder2 =
+			_objectEntryFolderLocalService.getObjectEntryFolder(
+				objectEntryFolder2.getObjectEntryFolderId());
+
+		Assert.assertEquals(name2, objectEntryFolder2.getName());
+
+		objectEntryFolder3 =
+			_objectEntryFolderLocalService.getObjectEntryFolder(
+				objectEntryFolder3.getObjectEntryFolderId());
+
+		Assert.assertEquals(name3, objectEntryFolder3.getName());
+	}
+
+	@Test
+	public void testExecuteWithDuplicateFolderNamesAndLongSourceGroupName()
+		throws Exception {
+
+		String folderName = RandomTestUtil.randomString();
+
+		_dlAppLocalService.addFolder(
+			null, TestPropsValues.getUserId(), _group.getGroupId(),
+			DLFolderConstants.DEFAULT_PARENT_FOLDER_ID, folderName,
+			StringPool.BLANK,
+			ServiceContextTestUtil.getServiceContext(_group.getGroupId()));
+
+		int maxLength = ModelHintsUtil.getMaxLength(
+			ObjectEntryFolder.class.getName(), "name");
+
+		_anotherGroup = GroupTestUtil.addGroup(
+			GroupConstants.DEFAULT_PARENT_GROUP_ID,
+			RandomTestUtil.randomString(maxLength),
+			ServiceContextTestUtil.getServiceContext());
+
+		Folder folder = _dlAppLocalService.addFolder(
+			null, TestPropsValues.getUserId(), _anotherGroup.getGroupId(),
+			DLFolderConstants.DEFAULT_PARENT_FOLDER_ID, folderName,
+			StringPool.BLANK,
+			ServiceContextTestUtil.getServiceContext(
+				_anotherGroup.getGroupId()));
+
+		_assertSuccessful(_execute(_group.getGroupId(), false));
+		_assertSuccessful(_execute(_anotherGroup.getGroupId(), false));
+
+		ObjectEntryFolder objectEntryFolder =
+			_objectEntryFolderLocalService.
+				getObjectEntryFolderByExternalReferenceCode(
+					"CMS_MIGRATION_DL_FOLDER_" + folder.getFolderId(),
+					_depotEntry.getGroupId(), _group.getCompanyId());
+
+		String name = folderName + StringPool.DASH + folder.getFolderId();
+
+		Assert.assertEquals(name, objectEntryFolder.getName());
+		Assert.assertEquals(
+			name, objectEntryFolder.getLabel(LocaleUtil.getSiteDefault()));
+	}
+
+	@Test
 	public void testExecuteWithEditPages() throws Exception {
 		JournalArticle journalArticle = JournalTestUtil.addArticle(
 			_group.getGroupId(),

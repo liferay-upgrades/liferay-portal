@@ -16,8 +16,10 @@ import com.liferay.journal.service.JournalFolderLocalService;
 import com.liferay.object.constants.ObjectEntryFolderConstants;
 import com.liferay.object.model.ObjectEntryFolder;
 import com.liferay.object.service.ObjectEntryFolderLocalService;
+import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.exception.PortalException;
+import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.ModelHintsUtil;
 import com.liferay.portal.kernel.util.HashMapBuilder;
 import com.liferay.portal.kernel.util.LocaleUtil;
@@ -110,15 +112,71 @@ public class FolderMigrator {
 			CMSMigrationConstants.PHASE_FOLDERS
 		);
 
+		int maxLength = ModelHintsUtil.getMaxLength(
+			ObjectEntryFolder.class.getName(), "name");
+
+		String objectEntryFolderName = name;
+
+		if (name.length() > maxLength) {
+			cmsMigrationContext.getCMSMigrationReport(
+			).addWarning(
+				"Truncated the name of the folder " + name
+			);
+
+			objectEntryFolderName = _truncateName(
+				maxLength, name, StringPool.DASH + folderId);
+		}
+
+		ObjectEntryFolder duplicateObjectEntryFolder =
+			_objectEntryFolderLocalService.fetchObjectEntryFolder(
+				cmsMigrationContext.getDepotGroupId(),
+				cmsMigrationContext.getCompanyId(), parentObjectEntryFolderId,
+				objectEntryFolderName);
+
+		String label = name;
+
+		if (duplicateObjectEntryFolder != null) {
+			Group sourceGroup = cmsMigrationContext.getSourceGroup();
+
+			String suffix = StringBundler.concat(
+				" (",
+				sourceGroup.getDescriptiveName(LocaleUtil.getSiteDefault()),
+				")");
+
+			if (suffix.length() <= maxLength) {
+				label = name + suffix;
+				objectEntryFolderName = _truncateName(maxLength, name, suffix);
+
+				duplicateObjectEntryFolder =
+					_objectEntryFolderLocalService.fetchObjectEntryFolder(
+						cmsMigrationContext.getDepotGroupId(),
+						cmsMigrationContext.getCompanyId(),
+						parentObjectEntryFolderId, objectEntryFolderName);
+			}
+
+			if (duplicateObjectEntryFolder != null) {
+				suffix = StringPool.DASH + folderId;
+
+				label = name + suffix;
+				objectEntryFolderName = _truncateName(maxLength, name, suffix);
+			}
+
+			cmsMigrationContext.getCMSMigrationReport(
+			).addWarning(
+				StringBundler.concat(
+					"Renamed the folder ", name, " to ", objectEntryFolderName,
+					" because the parent folder already has a folder with that name")
+			);
+		}
+
 		return _objectEntryFolderLocalService.addObjectEntryFolder(
 			externalReferenceCode, cmsMigrationContext.getDepotGroupId(),
 			cmsMigrationContext.getUserId(), parentObjectEntryFolderId,
 			description,
 			HashMapBuilder.put(
-				LocaleUtil.getSiteDefault(), name
+				LocaleUtil.getSiteDefault(), label
 			).build(),
-			_truncateName(cmsMigrationContext, folderId, name),
-			cmsMigrationContext.getServiceContext());
+			objectEntryFolderName, cmsMigrationContext.getServiceContext());
 	}
 
 	private ObjectEntryFolder _getRootObjectEntryFolder(
@@ -190,24 +248,12 @@ public class FolderMigrator {
 		}
 	}
 
-	private String _truncateName(
-		CMSMigrationContext cmsMigrationContext, long folderId, String name) {
-
-		int maxLength = ModelHintsUtil.getMaxLength(
-			ObjectEntryFolder.class.getName(), "name");
-
-		if (name.length() <= maxLength) {
-			return name;
+	private String _truncateName(int maxLength, String name, String suffix) {
+		if ((name.length() + suffix.length()) > maxLength) {
+			name = name.substring(0, maxLength - suffix.length());
 		}
 
-		cmsMigrationContext.getCMSMigrationReport(
-		).addWarning(
-			"Truncated the name of the folder " + name
-		);
-
-		String suffix = StringPool.DASH + folderId;
-
-		return name.substring(0, maxLength - suffix.length()) + suffix;
+		return name + suffix;
 	}
 
 	private final DLFolderLocalService _dlFolderLocalService;
