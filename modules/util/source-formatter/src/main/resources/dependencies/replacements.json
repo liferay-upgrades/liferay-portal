@@ -6670,6 +6670,14 @@
 		"issueKey": "LPD-118572"
 	},
 	{
+		"from": "regex:\\_props\\.(?<methodName>)",
+		"issueKey": "LPD-119769",
+		"newImports": [
+			"com.liferay.portal.kernel.util.PropsUtil"
+		],
+		"to": "PropsUtil.${methodName}"
+	},
+	{
 		"classNames": [
 			"ClassNameLocalService",
 			"ClassNameLocalServiceUtil",
@@ -6691,6 +6699,14 @@
 		"from": "fetchByClassNameId(long paramName)",
 		"issueKey": "LPD-120114",
 		"to": "fetchClassName(param#0#)"
+	},
+	{
+		"from": "regex:\\_props\\.(?<methodName>)",
+		"issueKey": "LPD-119769",
+		"newImports": [
+			"com.liferay.portal.kernel.util.PropsUtil"
+		],
+		"to": "PropsUtil.${methodName}"
 	},
 	{
 		"from": "regex:MultiVMPoolUtil\\s*.\\s*getPortalCache\\(\\s*(?<prefixMethodName>[\\s\\S]*?)\\)",
