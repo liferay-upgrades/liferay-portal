@@ -6,6 +6,7 @@
 package com.liferay.cms.migration.web.internal.migration.template;
 
 import com.liferay.cms.migration.web.internal.constants.CMSMigrationConstants;
+import com.liferay.cms.migration.web.internal.migration.CMSMigrationCancelledException;
 import com.liferay.cms.migration.web.internal.migration.CMSMigrationContext;
 import com.liferay.cms.migration.web.internal.migration.CMSMigrationReport;
 import com.liferay.cms.migration.web.internal.migration.entry.LocalizedValuesUtil;
@@ -191,6 +192,11 @@ public class JournalTemplateMigrator {
 				_migrateInformationTemplate(
 					cmsMigrationContext, ddmStructure, objectDefinition,
 					templateEntry);
+			}
+			catch (CMSMigrationCancelledException
+						cmsMigrationCancelledException) {
+
+				throw cmsMigrationCancelledException;
 			}
 			catch (Exception exception) {
 				cmsMigrationContext.getCMSMigrationReport(

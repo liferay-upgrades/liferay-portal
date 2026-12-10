@@ -129,7 +129,8 @@ public class OpenCMSMigrationLogsMVCActionCommand extends BaseMVCActionCommand {
 			DepotEntry depotEntry = CMSMigrationUtil.fetchDepotEntry(
 				backgroundTask, _depotEntryLocalService);
 
-			if (!backgroundTask.isCompleted() || (depotEntry == null) ||
+			if (!CMSMigrationUtil.isCompletedOrCancelled(backgroundTask) ||
+				(depotEntry == null) ||
 				(!cmsMigrationReport.hasErrors() &&
 				 !cmsMigrationReport.hasWarnings())) {
 

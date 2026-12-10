@@ -111,6 +111,51 @@ public class CMSMigrationUtil {
 				redirect, themeDisplay));
 	}
 
+	public static boolean isCancellable(BackgroundTask backgroundTask) {
+		if (isCancellationRequested(backgroundTask)) {
+			return false;
+		}
+
+		int status = backgroundTask.getStatus();
+
+		if ((status == BackgroundTaskConstants.STATUS_IN_PROGRESS) ||
+			(status == BackgroundTaskConstants.STATUS_NEW) ||
+			(status == BackgroundTaskConstants.STATUS_QUEUED)) {
+
+			return true;
+		}
+
+		return false;
+	}
+
+	public static boolean isCancellationRequested(
+		BackgroundTask backgroundTask) {
+
+		Map<String, Serializable> taskContextMap =
+			backgroundTask.getTaskContextMap();
+
+		if ((taskContextMap != null) &&
+			MapUtil.getBoolean(taskContextMap, "cancelled")) {
+
+			return true;
+		}
+
+		return false;
+	}
+
+	public static boolean isCompletedOrCancelled(
+		BackgroundTask backgroundTask) {
+
+		if (backgroundTask.isCompleted() ||
+			(backgroundTask.getStatus() ==
+				BackgroundTaskConstants.STATUS_CANCELLED)) {
+
+			return true;
+		}
+
+		return false;
+	}
+
 	private static int _getProgress(BackgroundTask backgroundTask) {
 		BackgroundTaskStatus backgroundTaskStatus =
 			BackgroundTaskStatusRegistryUtil.getBackgroundTaskStatus(
@@ -208,7 +253,7 @@ public class CMSMigrationUtil {
 		JSONObject jsonObject = JSONUtil.put(
 			"backgroundTaskId", backgroundTask.getBackgroundTaskId()
 		).put(
-			"completed", backgroundTask.isCompleted()
+			"completed", isCompletedOrCancelled(backgroundTask)
 		).put(
 			"counts",
 			JSONUtil.toJSONArray(
@@ -250,7 +295,21 @@ public class CMSMigrationUtil {
 			JSONFactoryUtil.createJSONArray(cmsMigrationReport.getWarnings())
 		);
 
-		if (backgroundTask.isCompleted()) {
+		if (isCancellable(backgroundTask)) {
+			jsonObject.put(
+				"cancelURL",
+				PortletURLBuilder.createActionURL(
+					liferayPortletResponse
+				).setActionName(
+					"/cms_migration/cancel_cms_migration"
+				).setRedirect(
+					redirect
+				).setParameter(
+					"backgroundTaskId", backgroundTask.getBackgroundTaskId()
+				).buildString());
+		}
+
+		if (isCompletedOrCancelled(backgroundTask)) {
 			jsonObject.put(
 				"deleteURL",
 				PortletURLBuilder.createActionURL(

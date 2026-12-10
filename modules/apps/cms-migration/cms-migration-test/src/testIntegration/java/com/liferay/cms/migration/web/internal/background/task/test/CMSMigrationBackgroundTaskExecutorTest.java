@@ -89,6 +89,7 @@ import com.liferay.object.service.ObjectRelationshipLocalService;
 import com.liferay.object.test.util.ObjectDefinitionTestUtil;
 import com.liferay.object.test.util.ObjectRelationshipTestUtil;
 import com.liferay.object.tree.constants.TreeConstants;
+import com.liferay.petra.function.UnsafeConsumer;
 import com.liferay.petra.function.UnsafeRunnable;
 import com.liferay.petra.io.unsync.UnsyncStringWriter;
 import com.liferay.petra.lang.SafeCloseable;
@@ -124,6 +125,7 @@ import com.liferay.portal.kernel.model.ResourceConstants;
 import com.liferay.portal.kernel.model.Role;
 import com.liferay.portal.kernel.model.role.RoleConstants;
 import com.liferay.portal.kernel.portlet.PortletIdCodec;
+import com.liferay.portal.kernel.portlet.bridges.mvc.MVCActionCommand;
 import com.liferay.portal.kernel.portletdisplaytemplate.PortletDisplayTemplateManager;
 import com.liferay.portal.kernel.portletfilerepository.PortletFileRepositoryUtil;
 import com.liferay.portal.kernel.repository.model.FileEntry;
@@ -153,6 +155,8 @@ import com.liferay.portal.kernel.template.Template;
 import com.liferay.portal.kernel.template.TemplateConstants;
 import com.liferay.portal.kernel.template.TemplateManagerUtil;
 import com.liferay.portal.kernel.templateparser.TemplateNode;
+import com.liferay.portal.kernel.test.portlet.MockLiferayPortletActionRequest;
+import com.liferay.portal.kernel.test.portlet.MockLiferayPortletActionResponse;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
 import com.liferay.portal.kernel.test.util.CompanyTestUtil;
@@ -410,6 +414,137 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 	}
 
 	@Test
+	public void testExecuteWithCancellationAtCleanup() throws Exception {
+		_addFileEntry(StringPool.BLANK);
+
+		BackgroundTaskResult backgroundTaskResult = _executeAtStatusMessage(
+			"phase", "cleanup", this::_cancelCMSMigration);
+
+		String statusMessage = backgroundTaskResult.getStatusMessage();
+
+		Assert.assertEquals(
+			statusMessage, BackgroundTaskConstants.STATUS_CANCELLED,
+			backgroundTaskResult.getStatus());
+
+		JSONObject jsonObject = JSONFactoryUtil.createJSONObject(statusMessage);
+
+		JSONObject countsJSONObject = jsonObject.getJSONObject("counts");
+
+		Assert.assertEquals(
+			statusMessage, 1, countsJSONObject.getLong("file-entries"));
+	}
+
+	@Test
+	public void testExecuteWithCancellationAtFolders() throws Exception {
+		Folder folder = _dlAppLocalService.addFolder(
+			null, TestPropsValues.getUserId(), _group.getGroupId(),
+			DLFolderConstants.DEFAULT_PARENT_FOLDER_ID,
+			RandomTestUtil.randomString(), StringPool.BLANK,
+			ServiceContextTestUtil.getServiceContext(_group.getGroupId()));
+
+		_addFileEntry(StringPool.BLANK);
+
+		JournalTestUtil.addArticle(
+			_group.getGroupId(),
+			JournalFolderConstants.DEFAULT_PARENT_FOLDER_ID);
+
+		BackgroundTaskResult backgroundTaskResult = _executeAtStatusMessage(
+			"phase", "folders", this::_cancelCMSMigration);
+
+		String statusMessage = backgroundTaskResult.getStatusMessage();
+
+		Assert.assertEquals(
+			statusMessage, BackgroundTaskConstants.STATUS_CANCELLED,
+			backgroundTaskResult.getStatus());
+
+		JSONObject jsonObject = JSONFactoryUtil.createJSONObject(statusMessage);
+
+		JSONObject countsJSONObject = jsonObject.getJSONObject("counts");
+
+		Assert.assertFalse(statusMessage, countsJSONObject.has("file-entries"));
+		Assert.assertFalse(statusMessage, countsJSONObject.has("folders"));
+		Assert.assertFalse(
+			statusMessage, countsJSONObject.has("journal-articles"));
+
+		Assert.assertNull(
+			_objectEntryFolderLocalService.
+				fetchObjectEntryFolderByExternalReferenceCode(
+					"CMS_MIGRATION_DL_FOLDER_" + folder.getFolderId(),
+					_depotEntry.getGroupId(), _group.getCompanyId()));
+	}
+
+	@Test
+	public void testExecuteWithCancellationAtInformationTemplate()
+		throws Exception {
+
+		JournalArticle journalArticle = JournalTestUtil.addArticle(
+			_group.getGroupId(),
+			JournalFolderConstants.DEFAULT_PARENT_FOLDER_ID);
+
+		long templateEntryClassNameId = _portal.getClassNameId(
+			TemplateEntry.class);
+
+		ServiceContext serviceContext =
+			ServiceContextTestUtil.getServiceContext(_group.getGroupId());
+
+		DDMTemplate ddmTemplate = _ddmTemplateLocalService.addTemplate(
+			RandomTestUtil.randomString(), TestPropsValues.getUserId(),
+			_group.getGroupId(), templateEntryClassNameId, 0,
+			templateEntryClassNameId,
+			HashMapBuilder.put(
+				LocaleUtil.getSiteDefault(), RandomTestUtil.randomString()
+			).build(),
+			null, DDMTemplateConstants.TEMPLATE_TYPE_DISPLAY, StringPool.BLANK,
+			TemplateConstants.LANG_TYPE_FTL, RandomTestUtil.randomString(),
+			serviceContext);
+
+		_templateEntryLocalService.addTemplateEntry(
+			RandomTestUtil.randomString(), TestPropsValues.getUserId(),
+			_group.getGroupId(), ddmTemplate.getTemplateId(),
+			JournalArticle.class.getName(),
+			String.valueOf(journalArticle.getDDMStructureId()), serviceContext);
+
+		BackgroundTaskResult backgroundTaskResult = _executeAtStatusMessage(
+			"itemTitle", ddmTemplate.getTemplateKey(),
+			this::_cancelCMSMigrationAndSleep);
+
+		String statusMessage = backgroundTaskResult.getStatusMessage();
+
+		Assert.assertEquals(
+			statusMessage, BackgroundTaskConstants.STATUS_CANCELLED,
+			backgroundTaskResult.getStatus());
+
+		JSONObject jsonObject = JSONFactoryUtil.createJSONObject(statusMessage);
+
+		JSONArray errorsJSONArray = jsonObject.getJSONArray("errors");
+
+		Assert.assertEquals(statusMessage, 0, errorsJSONArray.length());
+	}
+
+	@Test
+	public void testExecuteWithCancellationAtItem() throws Exception {
+		Folder folder = _dlAppLocalService.addFolder(
+			null, TestPropsValues.getUserId(), _group.getGroupId(),
+			DLFolderConstants.DEFAULT_PARENT_FOLDER_ID,
+			RandomTestUtil.randomString(), StringPool.BLANK,
+			ServiceContextTestUtil.getServiceContext(_group.getGroupId()));
+
+		BackgroundTaskResult backgroundTaskResult = _executeAtStatusMessage(
+			"messageType", "item", this::_cancelCMSMigrationAndSleep);
+
+		Assert.assertEquals(
+			backgroundTaskResult.getStatusMessage(),
+			BackgroundTaskConstants.STATUS_CANCELLED,
+			backgroundTaskResult.getStatus());
+
+		Assert.assertNull(
+			_objectEntryFolderLocalService.
+				fetchObjectEntryFolderByExternalReferenceCode(
+					"CMS_MIGRATION_DL_FOLDER_" + folder.getFolderId(),
+					_depotEntry.getGroupId(), _group.getCompanyId()));
+	}
+
+	@Test
 	public void testExecuteWithCheckboxDDMFormField() throws Exception {
 		DDMForm ddmForm = DDMFormTestUtil.createDDMForm();
 
@@ -468,6 +603,22 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 		_assertSuccessful(_execute(_group.getGroupId(), false));
 
 		Assert.assertTrue(_hasViewResourcePermission(objectEntry, _role));
+	}
+
+	@Test
+	public void testExecuteWithDeletion() throws Exception {
+		BackgroundTaskResult backgroundTaskResult = _executeAtStatusMessage(
+			"phase", "folders",
+			backgroundTaskId -> {
+				_backgroundTaskManager.deleteBackgroundTask(backgroundTaskId);
+
+				_backgroundTaskIds.remove(backgroundTaskId);
+			});
+
+		Assert.assertEquals(
+			backgroundTaskResult.getStatusMessage(),
+			BackgroundTaskConstants.STATUS_CANCELLED,
+			backgroundTaskResult.getStatus());
 	}
 
 	@Test
@@ -4189,16 +4340,10 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 	public void testExecuteWithRewritePagesAndPhaseStatusMessages()
 		throws Exception {
 
-		Bundle bundle = FrameworkUtil.getBundle(
-			CMSMigrationBackgroundTaskExecutorTest.class);
-
-		BundleContext bundleContext = bundle.getBundleContext();
-
 		List<String> phases = new ArrayList<>();
 
-		ServiceRegistration<MessageBusInterceptor> serviceRegistration =
-			bundleContext.registerService(
-				MessageBusInterceptor.class,
+		_assertSuccessful(
+			_executeWithMessageBusInterceptor(
 				(messageBus, destinationName, message) -> {
 					if (Objects.equals(
 							destinationName,
@@ -4211,17 +4356,7 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 
 					return false;
 				},
-				null);
-
-		try (SafeCloseable safeCloseable =
-				BackgroundTaskThreadLocal.setBackgroundTaskIdWithSafeCloseable(
-					RandomTestUtil.randomLong())) {
-
-			_assertSuccessful(_execute(_group.getGroupId(), true));
-		}
-		finally {
-			serviceRegistration.unregister();
-		}
+				true));
 
 		Assert.assertEquals(
 			Arrays.asList(
@@ -5475,6 +5610,36 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 		Assert.assertEquals(type, urlMappingJSONObject.getString("type"));
 	}
 
+	private void _cancelCMSMigration(long backgroundTaskId) throws Exception {
+		MockLiferayPortletActionRequest mockLiferayPortletActionRequest =
+			new MockLiferayPortletActionRequest();
+
+		ThemeDisplay themeDisplay = new ThemeDisplay();
+
+		themeDisplay.setCompany(
+			_companyLocalService.getCompany(_group.getCompanyId()));
+		themeDisplay.setPermissionChecker(
+			PermissionCheckerFactoryUtil.create(TestPropsValues.getUser()));
+
+		mockLiferayPortletActionRequest.setAttribute(
+			WebKeys.THEME_DISPLAY, themeDisplay);
+
+		mockLiferayPortletActionRequest.setParameter(
+			"backgroundTaskId", String.valueOf(backgroundTaskId));
+
+		_mvcActionCommand.processAction(
+			mockLiferayPortletActionRequest,
+			new MockLiferayPortletActionResponse());
+	}
+
+	private void _cancelCMSMigrationAndSleep(long backgroundTaskId)
+		throws Exception {
+
+		_cancelCMSMigration(backgroundTaskId);
+
+		Thread.sleep(Time.SECOND);
+	}
+
 	private void _deleteDepotEntry(DepotEntry depotEntry) throws Exception {
 		for (DepotEntryGroupRel depotEntryGroupRel :
 				_depotEntryGroupRelLocalService.getDepotEntryGroupRels(
@@ -5592,8 +5757,9 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 		backgroundTaskModel.setTaskExecutorClassName(
 			"com.liferay.cms.migration.web.internal.background.task." +
 				"CMSMigrationBackgroundTaskExecutor");
+		backgroundTaskModel.setTaskContextMap(taskContextMap);
 
-		backgroundTaskModel = _backgroundTaskLocalService.addBackgroundTask(
+		backgroundTaskModel = _backgroundTaskLocalService.updateBackgroundTask(
 			backgroundTaskModel);
 
 		_backgroundTaskIds.add(backgroundTaskModel.getBackgroundTaskId());
@@ -5613,6 +5779,58 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 
 					return method.invoke(backgroundTask, arguments);
 				}));
+	}
+
+	private BackgroundTaskResult _executeAtStatusMessage(
+			String messageKey, String messageValue,
+			UnsafeConsumer<Long, Exception> unsafeConsumer)
+		throws Exception {
+
+		return _executeWithMessageBusInterceptor(
+			(messageBus, destinationName, message) -> {
+				if (Objects.equals(
+						destinationName,
+						DestinationNames.BACKGROUND_TASK_STATUS) &&
+					Objects.equals(
+						message.getString(messageKey), messageValue)) {
+
+					try {
+						unsafeConsumer.accept(
+							_backgroundTaskIds.get(
+								_backgroundTaskIds.size() - 1));
+					}
+					catch (Exception exception) {
+						throw new RuntimeException(exception);
+					}
+				}
+
+				return false;
+			},
+			false);
+	}
+
+	private BackgroundTaskResult _executeWithMessageBusInterceptor(
+			MessageBusInterceptor messageBusInterceptor, boolean rewritePages)
+		throws Exception {
+
+		Bundle bundle = FrameworkUtil.getBundle(
+			CMSMigrationBackgroundTaskExecutorTest.class);
+
+		BundleContext bundleContext = bundle.getBundleContext();
+
+		ServiceRegistration<MessageBusInterceptor> serviceRegistration =
+			bundleContext.registerService(
+				MessageBusInterceptor.class, messageBusInterceptor, null);
+
+		try (SafeCloseable safeCloseable =
+				BackgroundTaskThreadLocal.setBackgroundTaskIdWithSafeCloseable(
+					RandomTestUtil.randomLong())) {
+
+			return _execute(_group.getGroupId(), rewritePages);
+		}
+		finally {
+			serviceRegistration.unregister();
+		}
 	}
 
 	private BackgroundTaskResult _executeWithObjectEntries(
@@ -6319,6 +6537,9 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 	@Inject
 	private LayoutPageTemplateStructureLocalService
 		_layoutPageTemplateStructureLocalService;
+
+	@Inject(filter = "mvc.command.name=/cms_migration/cancel_cms_migration")
+	private MVCActionCommand _mvcActionCommand;
 
 	private ObjectDefinition _objectDefinition;
 

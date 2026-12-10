@@ -12,6 +12,7 @@ import com.liferay.asset.list.service.AssetListEntryLocalService;
 import com.liferay.asset.list.service.AssetListEntrySegmentsEntryRelLocalService;
 import com.liferay.asset.publisher.util.AssetPublisherHelper;
 import com.liferay.blogs.service.BlogsEntryLocalService;
+import com.liferay.cms.migration.web.internal.migration.CMSMigrationCancelledException;
 import com.liferay.cms.migration.web.internal.migration.CMSMigrationContext;
 import com.liferay.cms.migration.web.internal.migration.CMSMigrationManager;
 import com.liferay.cms.migration.web.internal.migration.CMSMigrationReport;
@@ -46,6 +47,7 @@ import com.liferay.cms.migration.web.internal.migration.template.JournalTemplate
 import com.liferay.cms.migration.web.internal.migration.template.WidgetTemplateGenerator;
 import com.liferay.cms.migration.web.internal.migration.template.WidgetTemplateMigrator;
 import com.liferay.cms.migration.web.internal.migration.url.FriendlyURLMapper;
+import com.liferay.cms.migration.web.internal.util.CMSMigrationUtil;
 import com.liferay.depot.model.DepotEntry;
 import com.liferay.depot.service.DepotEntryGroupRelLocalService;
 import com.liferay.depot.service.DepotEntryLocalService;
@@ -182,7 +184,9 @@ public class CMSMigrationBackgroundTaskExecutor
 		CMSMigrationBackgroundTaskStatusMessageSender
 			cmsMigrationBackgroundTaskStatusMessageSender =
 				new CMSMigrationBackgroundTaskStatusMessageSender(
-					_backgroundTaskStatusMessageSender);
+					_backgroundTaskStatusMessageSender,
+					() -> _isCancellationRequestedOrDeleted(
+						backgroundTask.getBackgroundTaskId()));
 
 		CMSMigrationManager cmsMigrationManager = _createCMSMigrationManager(
 			cmsMigrationBackgroundTaskStatusMessageSender);
@@ -223,6 +227,11 @@ public class CMSMigrationBackgroundTaskExecutor
 							taskContextMap.get("titleObjectFieldNames"))),
 					user.getUserId()));
 		}
+		catch (CMSMigrationCancelledException cmsMigrationCancelledException) {
+			if (_log.isDebugEnabled()) {
+				_log.debug(cmsMigrationCancelledException);
+			}
+		}
 		catch (Exception exception) {
 			_log.error(exception);
 
@@ -256,8 +265,13 @@ public class CMSMigrationBackgroundTaskExecutor
 			}
 		}
 
-		if ((status == BackgroundTaskConstants.STATUS_SUCCESSFUL) &&
-			cmsMigrationReport.hasErrors()) {
+		if (_isCancellationRequestedOrDeleted(
+				backgroundTask.getBackgroundTaskId())) {
+
+			status = BackgroundTaskConstants.STATUS_CANCELLED;
+		}
+		else if ((status == BackgroundTaskConstants.STATUS_SUCCESSFUL) &&
+				 cmsMigrationReport.hasErrors()) {
 
 			status = BackgroundTaskConstants.STATUS_COMPLETED_WITH_ERRORS;
 		}
@@ -465,6 +479,19 @@ public class CMSMigrationBackgroundTaskExecutor
 			objectEntryScopeMigrator, _objectFieldLocalService,
 			portletReferenceRewriter, siteNavigationMenuItemReferenceRewriter,
 			structureEditPageResetter, widgetTemplateMigrator);
+	}
+
+	private boolean _isCancellationRequestedOrDeleted(long backgroundTaskId) {
+		BackgroundTask backgroundTask =
+			_backgroundTaskManager.fetchBackgroundTask(backgroundTaskId);
+
+		if ((backgroundTask == null) ||
+			CMSMigrationUtil.isCancellationRequested(backgroundTask)) {
+
+			return true;
+		}
+
+		return false;
 	}
 
 	private static final Log _log = LogFactoryUtil.getLog(
