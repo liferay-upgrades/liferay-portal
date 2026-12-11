@@ -6966,6 +6966,11 @@
 		"to": "Indexer<?>"
 	},
 	{
+		"from": "regex:Indexer<[?\\w\\s]+>(?<declaration>\\s+\\w+\\s*=\\s*IndexerRegistryUtil\\.nullSafeGetIndexer\\(\\s*(?<className>[\\w.]+)\\.class\\s*\\);)",
+		"issueKey": "LPS-191840",
+		"to": "Indexer<${className}>${declaration}"
+	},
+	{
 		"classNames": [
 			"Indexer"
 		],
