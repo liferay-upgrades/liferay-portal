@@ -5,6 +5,22 @@
 
 import {LabelDisplayType} from '@clayui/label';
 
+export interface IChangedDefaultLanguage {
+	sourceLanguageId: string;
+	targetLanguageId: string;
+}
+
+export interface ICopiedText {
+	fieldName: string;
+	sourceLanguageId: string;
+	targetLanguageId: string;
+}
+
+export interface IDroppedText {
+	fieldName: string;
+	languageId: string;
+}
+
 export interface IMigration {
 	backgroundTaskId: number;
 	completed: boolean;
@@ -17,12 +33,34 @@ export interface IMigration {
 	openLogsURL?: string;
 	phaseLabel?: string;
 	progress: number;
+	reviewItems?: IReviewItems;
 	statusDisplayType: LabelDisplayType;
 	statusLabel: string;
 	successful: boolean;
 	targetSpaceName?: string;
 	urlMappings?: IURLMappings;
 	warnings: string[];
+}
+
+export interface IReviewItem {
+	changedDefaultLanguage?: IChangedDefaultLanguage;
+	copiedTexts: ICopiedText[];
+	droppedTexts: IDroppedText[];
+	editURL: string;
+	skippedTexts: ISkippedText[];
+	title: string;
+}
+
+export interface IReviewItems {
+	count: number;
+	itemsURL: string;
+}
+
+export interface ISkippedText {
+	fieldName: string;
+	keptLanguageIds?: string[];
+	sourceLanguageId: string;
+	targetLanguageId: string;
 }
 
 export interface IURLMapping {

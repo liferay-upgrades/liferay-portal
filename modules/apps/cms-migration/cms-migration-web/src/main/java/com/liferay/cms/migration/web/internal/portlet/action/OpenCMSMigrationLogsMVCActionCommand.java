@@ -9,6 +9,7 @@ import com.liferay.cms.migration.web.internal.background.task.CMSMigrationBackgr
 import com.liferay.cms.migration.web.internal.constants.CMSMigrationConstants;
 import com.liferay.cms.migration.web.internal.constants.CMSMigrationPortletKeys;
 import com.liferay.cms.migration.web.internal.migration.CMSMigrationReport;
+import com.liferay.cms.migration.web.internal.migration.CMSMigrationReviewItemsAttachment;
 import com.liferay.cms.migration.web.internal.util.CMSMigrationUtil;
 import com.liferay.depot.model.DepotEntry;
 import com.liferay.depot.service.DepotEntryLocalService;
@@ -29,6 +30,8 @@ import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.backgroundtask.BackgroundTask;
 import com.liferay.portal.kernel.backgroundtask.BackgroundTaskManager;
 import com.liferay.portal.kernel.exception.PortalException;
+import com.liferay.portal.kernel.json.JSONArray;
+import com.liferay.portal.kernel.json.JSONObject;
 import com.liferay.portal.kernel.json.JSONUtil;
 import com.liferay.portal.kernel.language.Language;
 import com.liferay.portal.kernel.log.Log;
@@ -131,6 +134,7 @@ public class OpenCMSMigrationLogsMVCActionCommand extends BaseMVCActionCommand {
 
 			if (!backgroundTask.isCompleted() || (depotEntry == null) ||
 				(!cmsMigrationReport.hasErrors() &&
+				 !cmsMigrationReport.hasReviewItems() &&
 				 !cmsMigrationReport.hasWarnings())) {
 
 				_writeErrorJSON(
@@ -186,6 +190,127 @@ public class OpenCMSMigrationLogsMVCActionCommand extends BaseMVCActionCommand {
 		}
 	}
 
+	private void _appendReviewItemRows(
+		Locale locale, String review, JSONObject reviewItemJSONObject,
+		StringBundler sb, ThemeDisplay themeDisplay) {
+
+		String editContentItemURL = CMSMigrationUtil.getEditContentItemURL(
+			reviewItemJSONObject.getLong("objectEntryId"), themeDisplay);
+		String title = reviewItemJSONObject.getString("title");
+
+		JSONObject changedDefaultLanguageJSONObject =
+			reviewItemJSONObject.getJSONObject("changedDefaultLanguage");
+
+		if (changedDefaultLanguageJSONObject != null) {
+			String sourceLanguageId =
+				changedDefaultLanguageJSONObject.getString("sourceLanguageId");
+			String targetLanguageId =
+				changedDefaultLanguageJSONObject.getString("targetLanguageId");
+
+			_appendRow(
+				sb, review,
+				_language.format(
+					locale,
+					"cms-migration-the-default-language-of-the-entry-was-" +
+						"changed-from-x-to-x",
+					new String[] {sourceLanguageId, targetLanguageId}),
+				title, StringPool.BLANK, sourceLanguageId, targetLanguageId,
+				editContentItemURL);
+		}
+
+		JSONArray copiedTextsJSONArray = reviewItemJSONObject.getJSONArray(
+			"copiedTexts");
+
+		for (int i = 0; i < copiedTextsJSONArray.length(); i++) {
+			JSONObject copiedTextJSONObject =
+				copiedTextsJSONArray.getJSONObject(i);
+
+			String fieldName = copiedTextJSONObject.getString("fieldName");
+			String sourceLanguageId = copiedTextJSONObject.getString(
+				"sourceLanguageId");
+			String targetLanguageId = copiedTextJSONObject.getString(
+				"targetLanguageId");
+
+			_appendRow(
+				sb, review,
+				_language.format(
+					locale,
+					"cms-migration-x-had-no-text-in-x-the-default-language-" +
+						"of-the-entry-which-cannot-be-empty-so-the-x-text-" +
+							"was-copied-to-it",
+					new String[] {
+						fieldName, targetLanguageId, sourceLanguageId
+					}),
+				title, fieldName, sourceLanguageId, targetLanguageId,
+				editContentItemURL);
+		}
+
+		JSONArray droppedTextsJSONArray = reviewItemJSONObject.getJSONArray(
+			"droppedTexts");
+
+		for (int i = 0; i < droppedTextsJSONArray.length(); i++) {
+			JSONObject droppedTextJSONObject =
+				droppedTextsJSONArray.getJSONObject(i);
+
+			String fieldName = droppedTextJSONObject.getString("fieldName");
+			String languageId = droppedTextJSONObject.getString("languageId");
+
+			_appendRow(
+				sb, review,
+				_language.format(
+					locale,
+					"cms-migration-x-had-text-in-x-which-the-space-does-not-" +
+						"support-so-it-was-not-migrated",
+					new String[] {fieldName, languageId}),
+				title, fieldName, languageId, StringPool.BLANK,
+				editContentItemURL);
+		}
+
+		JSONArray skippedTextsJSONArray = reviewItemJSONObject.getJSONArray(
+			"skippedTexts");
+
+		for (int i = 0; i < skippedTextsJSONArray.length(); i++) {
+			JSONObject skippedTextJSONObject =
+				skippedTextsJSONArray.getJSONObject(i);
+
+			String fieldName = skippedTextJSONObject.getString("fieldName");
+			String sourceLanguageId = skippedTextJSONObject.getString(
+				"sourceLanguageId");
+			String targetLanguageId = skippedTextJSONObject.getString(
+				"targetLanguageId");
+
+			JSONArray keptLanguageIdsJSONArray =
+				skippedTextJSONObject.getJSONArray("keptLanguageIds");
+
+			String message = null;
+
+			if (!JSONUtil.isEmpty(keptLanguageIdsJSONArray)) {
+				message = _language.format(
+					locale,
+					"cms-migration-x-had-no-text-in-x-the-default-language-" +
+						"of-the-entry-so-it-was-left-empty-its-x-text-was-kept",
+					new String[] {
+						fieldName, targetLanguageId,
+						StringUtil.merge(
+							JSONUtil.toStringArray(keptLanguageIdsJSONArray),
+							StringPool.COMMA_AND_SPACE)
+					});
+			}
+			else {
+				message = _language.format(
+					locale,
+					"cms-migration-x-had-no-text-in-x-the-default-language-" +
+						"of-the-source-content-or-in-the-languages-of-the-" +
+							"space-so-it-was-left-empty",
+					new String[] {fieldName, sourceLanguageId});
+			}
+
+			_appendRow(
+				sb, review, message, title, fieldName, sourceLanguageId,
+				targetLanguageId, editContentItemURL);
+		}
+	}
+
 	private void _appendRow(StringBundler sb, String... values) {
 		for (int i = 0; i < values.length; i++) {
 			if (i > 0) {
@@ -207,15 +332,20 @@ public class OpenCMSMigrationLogsMVCActionCommand extends BaseMVCActionCommand {
 	}
 
 	private byte[] _getCSVBytes(
-		CMSMigrationReport cmsMigrationReport, Locale locale) {
+			BackgroundTask backgroundTask,
+			CMSMigrationReport cmsMigrationReport, Locale locale,
+			ThemeDisplay themeDisplay)
+		throws Exception {
 
 		StringBundler sb = new StringBundler();
 
 		sb.append("\uFEFF");
 
 		_appendRow(
-			sb, _language.get(locale, "type"),
-			_language.get(locale, "message"));
+			sb, _language.get(locale, "type"), _language.get(locale, "message"),
+			_language.get(locale, "title"), _language.get(locale, "field"),
+			_language.get(locale, "from"), _language.get(locale, "to"),
+			_language.get(locale, "link"));
 
 		String error = _language.get(locale, "error");
 
@@ -228,6 +358,13 @@ public class OpenCMSMigrationLogsMVCActionCommand extends BaseMVCActionCommand {
 		for (String message : cmsMigrationReport.getWarnings()) {
 			_appendRow(sb, warning, message);
 		}
+
+		String review = _language.get(locale, "review");
+
+		CMSMigrationReviewItemsAttachment.forEach(
+			backgroundTask,
+			reviewItemJSONObject -> _appendReviewItemRows(
+				locale, review, reviewItemJSONObject, sb, themeDisplay));
 
 		String csv = sb.toString();
 
@@ -321,7 +458,8 @@ public class OpenCMSMigrationLogsMVCActionCommand extends BaseMVCActionCommand {
 
 			fileEntry = _attachmentManager.getOrAddFileEntry(
 				serviceContext.getCompanyId(), externalReferenceCode,
-				_getCSVBytes(cmsMigrationReport, locale),
+				_getCSVBytes(
+					backgroundTask, cmsMigrationReport, locale, themeDisplay),
 				_getFileName(backgroundTask, themeDisplay),
 				serviceContext.getScopeGroupId(),
 				objectField.getObjectFieldId(), serviceContext);

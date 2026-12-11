@@ -15,6 +15,7 @@ import com.liferay.blogs.service.BlogsEntryLocalService;
 import com.liferay.cms.migration.web.internal.migration.CMSMigrationContext;
 import com.liferay.cms.migration.web.internal.migration.CMSMigrationManager;
 import com.liferay.cms.migration.web.internal.migration.CMSMigrationReport;
+import com.liferay.cms.migration.web.internal.migration.CMSMigrationReviewItemsAttachment;
 import com.liferay.cms.migration.web.internal.migration.CMSMigrationURLMapping;
 import com.liferay.cms.migration.web.internal.migration.CMSMigrationURLMappingsAttachment;
 import com.liferay.cms.migration.web.internal.migration.content.BlogsEntryMigrator;
@@ -252,6 +253,23 @@ public class CMSMigrationBackgroundTaskExecutor
 
 				cmsMigrationReport.addError(
 					"Unable to save the URL mappings: " +
+						exception.getMessage());
+			}
+		}
+
+		if (cmsMigrationReport.hasReviewItems()) {
+			try {
+				CMSMigrationReviewItemsAttachment.add(
+					_backgroundTaskManager,
+					backgroundTask.getBackgroundTaskId(),
+					cmsMigrationReport.getReviewItemJSONObjects(),
+					user.getUserId());
+			}
+			catch (Exception exception) {
+				_log.error(exception);
+
+				cmsMigrationReport.addError(
+					"Unable to save the entries to review: " +
 						exception.getMessage());
 			}
 		}

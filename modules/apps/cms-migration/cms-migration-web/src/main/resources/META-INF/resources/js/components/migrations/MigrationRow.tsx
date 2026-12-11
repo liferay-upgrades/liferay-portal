@@ -17,6 +17,7 @@ import {IMigration} from '../../types/Migration';
 import MigrationCounts from './MigrationCounts';
 import MigrationMessages from './MigrationMessages';
 import MigrationProgress from './MigrationProgress';
+import ReviewItems from './ReviewItems';
 import URLMappings from './URLMappings';
 
 interface IProps {
@@ -37,6 +38,7 @@ function MigrationRow({migration, numberFormat}: IProps) {
 		openLogsURL,
 		phaseLabel,
 		progress,
+		reviewItems,
 		statusDisplayType,
 		statusLabel,
 		successful,
@@ -181,6 +183,14 @@ function MigrationRow({migration, numberFormat}: IProps) {
 						messages={warnings}
 						sessionKey={`cms-migration-warnings-expanded-${backgroundTaskId}`}
 					/>
+
+					{reviewItems && (
+						<ReviewItems
+							numberFormat={numberFormat}
+							reviewItems={reviewItems}
+							sessionKey={`cms-migration-review-items-expanded-${backgroundTaskId}`}
+						/>
+					)}
 
 					{urlMappings && (
 						<URLMappings

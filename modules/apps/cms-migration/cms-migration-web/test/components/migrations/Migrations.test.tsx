@@ -16,9 +16,11 @@ import '@testing-library/jest-dom';
 import Migrations from '../../../src/main/resources/META-INF/resources/js/components/migrations/Migrations';
 import {
 	COMPLETED_MIGRATION,
+	COMPLETED_MIGRATION_WITH_REVIEW_ITEMS,
 	COMPLETED_MIGRATION_WITH_URL_MAPPINGS,
 	IN_PROGRESS_MIGRATION,
 	QUEUED_MIGRATION,
+	REVIEW_ITEMS,
 	URL_MAPPINGS,
 } from '../../mocks/migrations';
 
@@ -38,6 +40,18 @@ const fetchMock = fetch as any;
 
 function getFetchURL(call: number) {
 	return new URL((global.fetch as jest.Mock).mock.calls[call][0]);
+}
+
+function mockGetReviewItems() {
+	(global.fetch as jest.Mock).mockImplementation(() =>
+		Promise.resolve({
+			json: () =>
+				Promise.resolve({
+					items: REVIEW_ITEMS,
+					totalCount: REVIEW_ITEMS.length,
+				}),
+		})
+	);
 }
 
 function mockGetURLMappings() {
@@ -112,6 +126,8 @@ describe('Migrations', () => {
 						...COMPLETED_MIGRATION,
 						errors: ['Error 1'],
 						openLogsURL: OPEN_LOGS_URL,
+						reviewItems:
+							COMPLETED_MIGRATION_WITH_REVIEW_ITEMS.reviewItems,
 						warnings: ['Warning 1'],
 					},
 					COMPLETED_MIGRATION_WITH_URL_MAPPINGS,
@@ -123,7 +139,7 @@ describe('Migrations', () => {
 		await checkAccessibility({bestPractices: true, context: container});
 	});
 
-	it('lists the errors and the warnings of a completed migration', () => {
+	it('lists the errors, the warnings, and the entries to review of a completed migration', () => {
 		render(
 			<Migrations
 				migrationIncomplete={false}
@@ -132,6 +148,8 @@ describe('Migrations', () => {
 						...COMPLETED_MIGRATION,
 						counts: [],
 						errors: ['Error 1'],
+						reviewItems:
+							COMPLETED_MIGRATION_WITH_REVIEW_ITEMS.reviewItems,
 						warnings: ['Warning 1', 'Warning 2'],
 					},
 				]}
@@ -139,6 +157,12 @@ describe('Migrations', () => {
 		);
 
 		const [, errors, warnings] = screen.getAllByRole('region');
+
+		expect(
+			screen.getByRole('button', {
+				name: 'cms-migration-x-entries-to-review',
+			})
+		).toHaveAttribute('aria-expanded', 'false');
 
 		expect(
 			screen.getByRole('button', {name: 'cms-migration-x-errors'})
@@ -440,6 +464,167 @@ describe('Migrations', () => {
 		expect(
 			screen.getByRole('button', {name: 'cms-migration-x-warnings'})
 		).toHaveAttribute('aria-expanded', 'false');
+	});
+
+	it('does not load the entries to review until the panel is expanded', () => {
+		render(
+			<Migrations
+				migrationIncomplete={false}
+				migrations={[COMPLETED_MIGRATION_WITH_REVIEW_ITEMS]}
+			/>
+		);
+
+		expect(
+			screen.getByRole('button', {
+				name: 'cms-migration-x-entries-to-review',
+			})
+		).toHaveAttribute('aria-expanded', 'false');
+		expect(global.fetch).not.toHaveBeenCalled();
+	});
+
+	it('lists the changed default language, the copied texts, the texts not migrated, and the texts left empty of the first page of entries to review', async () => {
+		const user = userEvent.setup();
+
+		mockGetReviewItems();
+
+		render(
+			<Migrations
+				migrationIncomplete={false}
+				migrations={[COMPLETED_MIGRATION_WITH_REVIEW_ITEMS]}
+			/>
+		);
+
+		await user.click(
+			screen.getByRole('button', {
+				name: 'cms-migration-x-entries-to-review',
+			})
+		);
+
+		expect(
+			await screen.findByRole('link', {name: 'Entry 1'})
+		).toHaveAttribute('href', REVIEW_ITEMS[0].editURL);
+		expect(
+			screen.getByText(
+				'cms-migration-the-default-language-of-the-entry-was-changed-from-x-to-x'
+			)
+		).toBeInTheDocument();
+		expect(
+			screen.getAllByText(
+				'cms-migration-x-had-no-text-in-x-the-default-language-of-the-entry-which-cannot-be-empty-so-the-x-text-was-copied-to-it'
+			)
+		).toHaveLength(2);
+		expect(
+			screen.getByText(
+				'cms-migration-x-had-text-in-x-which-the-space-does-not-support-so-it-was-not-migrated'
+			)
+		).toBeInTheDocument();
+		expect(
+			screen.getByText(
+				'cms-migration-x-had-no-text-in-x-the-default-language-of-the-source-content-or-in-the-languages-of-the-space-so-it-was-left-empty'
+			)
+		).toBeInTheDocument();
+		expect(
+			screen.getByText(
+				'cms-migration-x-had-no-text-in-x-the-default-language-of-the-entry-so-it-was-left-empty-its-x-text-was-kept'
+			)
+		).toBeInTheDocument();
+
+		expect(global.fetch).toHaveBeenCalledTimes(1);
+
+		const fetchURL = getFetchURL(0);
+
+		expect(fetchURL.searchParams.get('_cms_migration_page')).toBe('1');
+		expect(fetchURL.searchParams.get('_cms_migration_pageSize')).toBe('20');
+		expect(
+			screen.queryByText('showing-x-to-x-of-x-entries')
+		).not.toBeInTheDocument();
+	});
+
+	it('tells when the entries to review cannot be loaded', async () => {
+		const user = userEvent.setup();
+
+		(global.fetch as jest.Mock).mockImplementation(() =>
+			Promise.reject(new Error())
+		);
+
+		render(
+			<Migrations
+				migrationIncomplete={false}
+				migrations={[COMPLETED_MIGRATION_WITH_REVIEW_ITEMS]}
+			/>
+		);
+
+		await user.click(
+			screen.getByRole('button', {
+				name: 'cms-migration-x-entries-to-review',
+			})
+		);
+
+		expect(
+			await screen.findByText('an-unexpected-error-occurred')
+		).toBeInTheDocument();
+		expect(
+			screen.queryByRole('link', {name: 'Entry 1'})
+		).not.toBeInTheDocument();
+	});
+
+	it('loads another page of entries to review when the user changes the page', async () => {
+		const user = userEvent.setup();
+
+		mockGetReviewItems();
+
+		(Liferay.Language.get as jest.Mock).mockImplementation((key: string) =>
+			key === 'cms-migration-x-entries-to-review'
+				? '{0} Entries to Review'
+				: key
+		);
+
+		render(
+			<Migrations
+				migrationIncomplete={false}
+				migrations={[
+					{
+						...COMPLETED_MIGRATION_WITH_REVIEW_ITEMS,
+						reviewItems: {
+							...COMPLETED_MIGRATION_WITH_REVIEW_ITEMS.reviewItems!,
+							count: 250,
+						},
+					},
+				]}
+			/>
+		);
+
+		await user.click(
+			screen.getByRole('button', {name: '250 Entries to Review'})
+		);
+
+		await screen.findByRole('link', {name: 'Entry 1'});
+
+		await user.click(
+			screen.getByRole('button', {name: 'Go to the Next Page, 2'})
+		);
+
+		await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(2));
+
+		const fetchURL = getFetchURL(1);
+
+		expect(fetchURL.searchParams.get('_cms_migration_page')).toBe('2');
+		expect(fetchURL.searchParams.get('_cms_migration_pageSize')).toBe('20');
+	});
+
+	it('does not show the entries to review panel without entries to review', () => {
+		render(
+			<Migrations
+				migrationIncomplete={false}
+				migrations={[COMPLETED_MIGRATION]}
+			/>
+		);
+
+		expect(
+			screen.queryByRole('button', {
+				name: 'cms-migration-x-entries-to-review',
+			})
+		).not.toBeInTheDocument();
 	});
 
 	it('does not load the URL mappings until the panel is expanded', () => {

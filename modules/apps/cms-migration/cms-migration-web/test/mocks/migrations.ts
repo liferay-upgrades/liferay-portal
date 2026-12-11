@@ -5,6 +5,7 @@
 
 import {
 	IMigration,
+	IReviewItem,
 	IURLMapping,
 } from '../../src/main/resources/META-INF/resources/js/types/Migration';
 
@@ -26,6 +27,15 @@ export const COMPLETED_MIGRATION: IMigration = {
 	warnings: [],
 };
 
+export const COMPLETED_MIGRATION_WITH_REVIEW_ITEMS: IMigration = {
+	...COMPLETED_MIGRATION,
+	backgroundTaskId: 7,
+	reviewItems: {
+		count: 1,
+		itemsURL: 'http://localhost/get_review_items?p_p_id=cms_migration',
+	},
+};
+
 export const COMPLETED_MIGRATION_WITH_URL_MAPPINGS: IMigration = {
 	...COMPLETED_MIGRATION,
 	backgroundTaskId: 5,
@@ -36,6 +46,49 @@ export const COMPLETED_MIGRATION_WITH_URL_MAPPINGS: IMigration = {
 		itemsURL: 'http://localhost/get_url_mappings?p_p_id=cms_migration',
 	},
 };
+
+export const REVIEW_ITEMS: IReviewItem[] = [
+	{
+		changedDefaultLanguage: {
+			sourceLanguageId: 'en_US',
+			targetLanguageId: 'en_GB',
+		},
+		copiedTexts: [
+			{
+				fieldName: 'description',
+				sourceLanguageId: 'en_US',
+				targetLanguageId: 'en_GB',
+			},
+			{
+				fieldName: 'title',
+				sourceLanguageId: 'en_US',
+				targetLanguageId: 'en_GB',
+			},
+		],
+		droppedTexts: [
+			{
+				fieldName: 'title',
+				languageId: 'de_DE',
+			},
+		],
+		editURL: '/cms/edit_content_item?objectEntryId=1',
+		skippedTexts: [
+			{
+				fieldName: 'authorName',
+				keptLanguageIds: ['en_US'],
+				sourceLanguageId: 'en_GB',
+				targetLanguageId: 'en_GB',
+			},
+			{
+				fieldName: 'subtitle',
+				keptLanguageIds: [],
+				sourceLanguageId: 'en_US',
+				targetLanguageId: 'en_GB',
+			},
+		],
+		title: 'Entry 1',
+	},
+];
 
 export const URL_MAPPINGS: IURLMapping[] = [
 	{

@@ -16,7 +16,9 @@ import com.liferay.portal.kernel.util.ListUtil;
 import com.liferay.portal.kernel.util.Validator;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -78,6 +80,14 @@ public class CMSMigrationReport {
 			}
 		}
 
+		JSONObject reviewItemsJSONObject = jsonObject.getJSONObject(
+			"reviewItems");
+
+		if (reviewItemsJSONObject != null) {
+			cmsMigrationReport._reviewItemsCount =
+				reviewItemsJSONObject.getLong("count");
+		}
+
 		JSONObject urlMappingsJSONObject = jsonObject.getJSONObject(
 			"urlMappings");
 
@@ -112,8 +122,45 @@ public class CMSMigrationReport {
 		_urlMappingsCount++;
 	}
 
+	public synchronized void addChangedDefaultLanguage(
+		long objectEntryId, String sourceLanguageId, String targetLanguageId,
+		String title) {
+
+		JSONObject reviewItemJSONObject = _getReviewItemJSONObject(
+			objectEntryId, title);
+
+		reviewItemJSONObject.put(
+			"changedDefaultLanguage",
+			JSONUtil.put(
+				"sourceLanguageId", sourceLanguageId
+			).put(
+				"targetLanguageId", targetLanguageId
+			));
+	}
+
+	public synchronized void addCopiedTexts(
+		List<JSONObject> copiedTextJSONObjects, long objectEntryId,
+		String title) {
+
+		_addTexts(copiedTextJSONObjects, "copiedTexts", objectEntryId, title);
+	}
+
+	public synchronized void addDroppedTexts(
+		List<JSONObject> droppedTextJSONObjects, long objectEntryId,
+		String title) {
+
+		_addTexts(droppedTextJSONObjects, "droppedTexts", objectEntryId, title);
+	}
+
 	public synchronized void addError(String error) {
 		_errors.add(error);
+	}
+
+	public synchronized void addSkippedTexts(
+		List<JSONObject> skippedTextJSONObjects, long objectEntryId,
+		String title) {
+
+		_addTexts(skippedTextJSONObjects, "skippedTexts", objectEntryId, title);
 	}
 
 	public synchronized void addWarning(String warning) {
@@ -147,6 +194,21 @@ public class CMSMigrationReport {
 		return _errors;
 	}
 
+	/**
+	 * Returns the entries to review that the migration added to this report.
+	 * A report read from a background task has none, because the entries to
+	 * review are stored as an attachment of the background task.
+	 *
+	 * @see CMSMigrationReviewItemsAttachment
+	 */
+	public Collection<JSONObject> getReviewItemJSONObjects() {
+		return _reviewItemJSONObjects.values();
+	}
+
+	public long getReviewItemsCount() {
+		return _reviewItemsCount;
+	}
+
 	public long getURLMappingsActionRequiredCount() {
 		return _urlMappingsActionRequiredCount;
 	}
@@ -161,6 +223,14 @@ public class CMSMigrationReport {
 
 	public boolean hasErrors() {
 		return !_errors.isEmpty();
+	}
+
+	public boolean hasReviewItems() {
+		if (_reviewItemsCount > 0) {
+			return true;
+		}
+
+		return false;
 	}
 
 	public boolean hasWarnings() {
@@ -183,6 +253,8 @@ public class CMSMigrationReport {
 		).put(
 			"errors", JSONUtil.putAll(_errors.toArray())
 		).put(
+			"reviewItems", JSONUtil.put("count", _reviewItemsCount)
+		).put(
 			"urlMappings",
 			JSONUtil.put(
 				"actionRequiredCount", _urlMappingsActionRequiredCount
@@ -194,6 +266,47 @@ public class CMSMigrationReport {
 		);
 	}
 
+	private void _addTexts(
+		List<JSONObject> jsonObjects, String key, long objectEntryId,
+		String title) {
+
+		if (ListUtil.isEmpty(jsonObjects)) {
+			return;
+		}
+
+		JSONObject reviewItemJSONObject = _getReviewItemJSONObject(
+			objectEntryId, title);
+
+		reviewItemJSONObject.put(
+			key,
+			JSONUtil.concat(
+				reviewItemJSONObject.getJSONArray(key),
+				JSONUtil.putAll(jsonObjects.toArray())));
+	}
+
+	private JSONObject _getReviewItemJSONObject(
+		long objectEntryId, String title) {
+
+		return _reviewItemJSONObjects.computeIfAbsent(
+			objectEntryId,
+			key -> {
+				_reviewItemsCount++;
+
+				return JSONUtil.put(
+					"copiedTexts", JSONUtil.putAll()
+				).put(
+					"droppedTexts", JSONUtil.putAll()
+				).put(
+					"skippedTexts", JSONUtil.putAll()
+				);
+			}
+		).put(
+			"objectEntryId", objectEntryId
+		).put(
+			"title", title
+		);
+	}
+
 	private static final Log _log = LogFactoryUtil.getLog(
 		CMSMigrationReport.class);
 
@@ -201,6 +314,9 @@ public class CMSMigrationReport {
 		new ArrayList<>();
 	private final Map<String, Long> _counts = new TreeMap<>();
 	private final List<String> _errors = new ArrayList<>();
+	private final Map<Long, JSONObject> _reviewItemJSONObjects =
+		new LinkedHashMap<>();
+	private long _reviewItemsCount;
 	private long _urlMappingsActionRequiredCount;
 	private long _urlMappingsCount;
 	private final List<String> _warnings = new ArrayList<>();

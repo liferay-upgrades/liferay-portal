@@ -168,6 +168,7 @@ import com.liferay.portal.kernel.util.HashMapDictionaryBuilder;
 import com.liferay.portal.kernel.util.ListUtil;
 import com.liferay.portal.kernel.util.LocaleThreadLocal;
 import com.liferay.portal.kernel.util.LocaleUtil;
+import com.liferay.portal.kernel.util.MapUtil;
 import com.liferay.portal.kernel.util.Portal;
 import com.liferay.portal.kernel.util.PortletKeys;
 import com.liferay.portal.kernel.util.ProxyUtil;
@@ -364,6 +365,110 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 		Assert.assertEquals(
 			attachmentFileEntry.getFileEntryId(),
 			GetterUtil.getLong(values.get("image")));
+	}
+
+	@Test
+	public void testExecuteWithBlankDefaultLanguageAndTranslation()
+		throws Exception {
+
+		Map<Locale, String> descriptionMap = HashMapBuilder.put(
+			LocaleUtil.SPAIN, RandomTestUtil.randomString()
+		).put(
+			LocaleUtil.US, StringPool.BLANK
+		).build();
+
+		JournalArticle journalArticle = _addJournalArticleWithContent(
+			HashMapBuilder.put(
+				LocaleUtil.US, RandomTestUtil.randomString()
+			).build(),
+			descriptionMap,
+			HashMapBuilder.put(
+				LocaleUtil.US, RandomTestUtil.randomString()
+			).build());
+
+		BackgroundTaskResult backgroundTaskResult = _execute(
+			_group.getGroupId(), false);
+
+		_assertSuccessful(backgroundTaskResult);
+
+		ObjectEntry objectEntry = _getObjectEntry(journalArticle);
+
+		Assert.assertEquals("en_US", objectEntry.getDefaultLanguageId());
+
+		Map<String, Serializable> values = objectEntry.getValues();
+
+		Map<String, String> descriptionI18nMap =
+			(Map<String, String>)values.get("description_i18n");
+
+		Assert.assertEquals(
+			descriptionMap.get(LocaleUtil.SPAIN),
+			descriptionI18nMap.get("es_ES"));
+		Assert.assertTrue(Validator.isNull(descriptionI18nMap.get("en_US")));
+
+		JSONArray reviewItemsJSONArray = _getReviewItemsJSONArray(
+			backgroundTaskResult);
+
+		Assert.assertEquals(1, reviewItemsJSONArray.length());
+
+		JSONObject reviewItemJSONObject = reviewItemsJSONArray.getJSONObject(0);
+
+		Assert.assertNull(
+			reviewItemJSONObject.getJSONObject("changedDefaultLanguage"));
+		Assert.assertEquals(
+			0,
+			reviewItemJSONObject.getJSONArray(
+				"copiedTexts"
+			).length());
+
+		JSONArray skippedTextsJSONArray = reviewItemJSONObject.getJSONArray(
+			"skippedTexts");
+
+		Assert.assertEquals(1, skippedTextsJSONArray.length());
+
+		JSONObject skippedTextJSONObject = skippedTextsJSONArray.getJSONObject(
+			0);
+
+		Assert.assertEquals(
+			"description", skippedTextJSONObject.getString("fieldName"));
+		Assert.assertArrayEquals(
+			new String[] {"es_ES"},
+			JSONUtil.toStringArray(
+				skippedTextJSONObject.getJSONArray("keptLanguageIds")));
+		Assert.assertEquals(
+			"en_US", skippedTextJSONObject.getString("sourceLanguageId"));
+		Assert.assertEquals(
+			"en_US", skippedTextJSONObject.getString("targetLanguageId"));
+	}
+
+	@Test
+	public void testExecuteWithBlankDescriptionInEveryLanguage()
+		throws Exception {
+
+		_addJournalArticleWithContent(
+			HashMapBuilder.put(
+				LocaleUtil.US, RandomTestUtil.randomString()
+			).build(),
+			HashMapBuilder.put(
+				LocaleUtil.SPAIN, StringPool.BLANK
+			).put(
+				LocaleUtil.US, StringPool.BLANK
+			).build(),
+			HashMapBuilder.put(
+				LocaleUtil.US, RandomTestUtil.randomString()
+			).build());
+
+		BackgroundTaskResult backgroundTaskResult = _execute(
+			_group.getGroupId(), false);
+
+		_assertSuccessful(backgroundTaskResult);
+
+		JSONObject jsonObject = JSONFactoryUtil.createJSONObject(
+			backgroundTaskResult.getStatusMessage());
+
+		JSONObject reviewItemsJSONObject = jsonObject.getJSONObject(
+			"reviewItems");
+
+		Assert.assertEquals(0, reviewItemsJSONObject.getLong("count"));
 	}
 
 	@Test
@@ -4752,8 +4857,13 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 			LocaleUtil.US, RandomTestUtil.randomString()
 		).build();
 
-		ObjectEntry objectEntry = _migrateWithUnavailableDefaultLanguage(
+		JournalArticle journalArticle = _addJournalArticleWithContent(
 			contentMap, descriptionMap, titleMap);
+
+		BackgroundTaskResult backgroundTaskResult =
+			_migrateWithUnavailableDefaultLanguage(false);
+
+		ObjectEntry objectEntry = _getObjectEntry(journalArticle);
 
 		Assert.assertEquals("es_ES", objectEntry.getDefaultLanguageId());
 
@@ -4772,6 +4882,271 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 
 		Assert.assertEquals(
 			titleMap.get(LocaleUtil.US), objectEntry.getTitleValue("es_ES"));
+
+		JSONArray reviewItemsJSONArray = _getReviewItemsJSONArray(
+			backgroundTaskResult);
+
+		Assert.assertEquals(1, reviewItemsJSONArray.length());
+
+		JSONObject reviewItemJSONObject = reviewItemsJSONArray.getJSONObject(0);
+
+		Assert.assertEquals(
+			objectEntry.getObjectEntryId(),
+			reviewItemJSONObject.getLong("objectEntryId"));
+
+		_assertChangedDefaultLanguage(reviewItemJSONObject);
+
+		JSONArray copiedTextsJSONArray = reviewItemJSONObject.getJSONArray(
+			"copiedTexts");
+
+		Set<String> fieldNames = JSONUtil.toStringSet(
+			copiedTextsJSONArray, "fieldName");
+
+		Assert.assertTrue(
+			fieldNames.toString(),
+			fieldNames.containsAll(
+				Arrays.asList(
+					"content", "description", "friendlyURL", "title")));
+
+		Assert.assertEquals(
+			Collections.singleton("en_US"),
+			JSONUtil.toStringSet(copiedTextsJSONArray, "sourceLanguageId"));
+		Assert.assertEquals(
+			Collections.singleton("es_ES"),
+			JSONUtil.toStringSet(copiedTextsJSONArray, "targetLanguageId"));
+
+		JSONArray droppedTextsJSONArray = reviewItemJSONObject.getJSONArray(
+			"droppedTexts");
+
+		Assert.assertEquals(0, droppedTextsJSONArray.length());
+
+		JSONArray skippedTextsJSONArray = reviewItemJSONObject.getJSONArray(
+			"skippedTexts");
+
+		Assert.assertEquals(0, skippedTextsJSONArray.length());
+	}
+
+	@Test
+	public void testExecuteWithUnavailableDefaultLanguageAndBlankTranslation()
+		throws Exception {
+
+		Map<Locale, String> contentMap = HashMapBuilder.put(
+			LocaleUtil.SPAIN, StringPool.BLANK
+		).put(
+			LocaleUtil.US, RandomTestUtil.randomString()
+		).build();
+
+		JournalArticle journalArticle = _addJournalArticleWithContent(
+			contentMap,
+			HashMapBuilder.put(
+				LocaleUtil.SPAIN, RandomTestUtil.randomString()
+			).put(
+				LocaleUtil.US, RandomTestUtil.randomString()
+			).build(),
+			HashMapBuilder.put(
+				LocaleUtil.SPAIN, RandomTestUtil.randomString()
+			).put(
+				LocaleUtil.US, RandomTestUtil.randomString()
+			).build());
+
+		BackgroundTaskResult backgroundTaskResult =
+			_migrateWithUnavailableDefaultLanguage(false);
+
+		ObjectEntry objectEntry = _getObjectEntry(journalArticle);
+
+		Map<String, Serializable> values = objectEntry.getValues();
+
+		Assert.assertEquals(
+			HashMapBuilder.put(
+				"es_ES", contentMap.get(LocaleUtil.US)
+			).build(),
+			values.get("content_i18n"));
+
+		JSONArray reviewItemsJSONArray = _getReviewItemsJSONArray(
+			backgroundTaskResult);
+
+		JSONObject reviewItemJSONObject = reviewItemsJSONArray.getJSONObject(0);
+
+		JSONArray copiedTextsJSONArray = reviewItemJSONObject.getJSONArray(
+			"copiedTexts");
+
+		Assert.assertEquals(1, copiedTextsJSONArray.length());
+
+		JSONObject copiedTextJSONObject = copiedTextsJSONArray.getJSONObject(0);
+
+		Assert.assertEquals(
+			"content", copiedTextJSONObject.getString("fieldName"));
+		Assert.assertEquals(
+			"en_US", copiedTextJSONObject.getString("sourceLanguageId"));
+		Assert.assertEquals(
+			"es_ES", copiedTextJSONObject.getString("targetLanguageId"));
+
+		Set<String> fieldNames = JSONUtil.toStringSet(
+			reviewItemJSONObject.getJSONArray("droppedTexts"), "fieldName");
+
+		Assert.assertFalse(
+			fieldNames.toString(), fieldNames.contains("content"));
+	}
+
+	@Test
+	public void testExecuteWithUnavailableDefaultLanguageAndRepeatableGroup()
+		throws Exception {
+
+		DDMForm ddmForm = DDMFormTestUtil.createDDMForm(
+			DDMFormTestUtil.createAvailableLocales(
+				LocaleUtil.SPAIN, LocaleUtil.US),
+			LocaleUtil.US);
+
+		DDMFormField ddmFormField = DDMFormTestUtil.createDDMFormField(
+			"fieldset", "fieldset", DDMFormFieldTypeConstants.FIELDSET,
+			StringPool.BLANK, false, true, false, LocaleUtil.SPAIN,
+			LocaleUtil.US);
+
+		ddmFormField.addNestedDDMFormField(
+			DDMFormTestUtil.createDDMFormField(
+				"text", "text", DDMFormFieldTypeConstants.TEXT, "string", true,
+				false, false, LocaleUtil.SPAIN, LocaleUtil.US));
+
+		ddmForm.addDDMFormField(ddmFormField);
+
+		DDMStructure ddmStructure = DDMStructureTestUtil.addStructure(
+			_group.getGroupId(), JournalArticle.class.getName(), ddmForm,
+			LocaleUtil.US);
+
+		String spanishText = RandomTestUtil.randomString();
+
+		JournalArticle journalArticle =
+			JournalTestUtil.addArticleWithXMLContent(
+				_group.getGroupId(),
+				StringBundler.concat(
+					"<root available-locales=\"en_US,es_ES\" ",
+					"default-locale=\"en_US\">",
+					_getDynamicElement(
+						null, "fieldset", DDMFormFieldTypeConstants.FIELDSET,
+						StringBundler.concat(
+							"<dynamic-element field-reference=\"text\" ",
+							"index-type=\"text\" instance-id=\"",
+							RandomTestUtil.randomString(8),
+							"\" name=\"text\" type=\"text\">",
+							"<dynamic-content language-id=\"en_US\">",
+							"<![CDATA[", RandomTestUtil.randomString(),
+							"]]></dynamic-content>",
+							"<dynamic-content language-id=\"es_ES\">",
+							"<![CDATA[", spanishText, "]]></dynamic-content>",
+							"</dynamic-element>")),
+					"</root>"),
+				ddmStructure.getStructureKey(), null);
+
+		BackgroundTaskResult backgroundTaskResult =
+			_migrateWithUnavailableDefaultLanguage(true);
+
+		List<ObjectEntry> itemObjectEntries = _getItemObjectEntries(
+			_getObjectEntry(journalArticle));
+
+		Assert.assertEquals(
+			itemObjectEntries.toString(), 1, itemObjectEntries.size());
+
+		ObjectEntry itemObjectEntry = itemObjectEntries.get(0);
+
+		Map<String, Serializable> values = itemObjectEntry.getValues();
+
+		Assert.assertEquals(
+			HashMapBuilder.put(
+				"es_ES", spanishText
+			).build(),
+			values.get("text_i18n"));
+
+		JSONArray reviewItemsJSONArray = _getReviewItemsJSONArray(
+			backgroundTaskResult);
+
+		Assert.assertEquals(1, reviewItemsJSONArray.length());
+
+		JSONObject reviewItemJSONObject = reviewItemsJSONArray.getJSONObject(0);
+
+		JSONArray droppedTextsJSONArray = reviewItemJSONObject.getJSONArray(
+			"droppedTexts");
+
+		Assert.assertEquals(1, droppedTextsJSONArray.length());
+
+		JSONObject droppedTextJSONObject = droppedTextsJSONArray.getJSONObject(
+			0);
+
+		String fieldName = droppedTextJSONObject.getString("fieldName");
+
+		Assert.assertTrue(fieldName, fieldName.endsWith(" 1 > text"));
+
+		Assert.assertEquals(
+			"en_US", droppedTextJSONObject.getString("languageId"));
+	}
+
+	@Test
+	public void testExecuteWithUnavailableDefaultLanguageAndTextInOtherLanguage()
+		throws Exception {
+
+		JournalArticle journalArticle = _addJournalArticleWithContent(
+			HashMapBuilder.put(
+				LocaleUtil.US, RandomTestUtil.randomString()
+			).build(),
+			HashMapBuilder.put(
+				LocaleUtil.GERMANY, RandomTestUtil.randomString()
+			).build(),
+			HashMapBuilder.put(
+				LocaleUtil.US, RandomTestUtil.randomString()
+			).build());
+
+		BackgroundTaskResult backgroundTaskResult =
+			_migrateWithUnavailableDefaultLanguage(false);
+
+		ObjectEntry objectEntry = _getObjectEntry(journalArticle);
+
+		Assert.assertEquals("es_ES", objectEntry.getDefaultLanguageId());
+
+		Map<String, Serializable> values = objectEntry.getValues();
+
+		Assert.assertTrue(
+			MapUtil.isEmpty((Map<?, ?>)values.get("description_i18n")));
+
+		JSONArray reviewItemsJSONArray = _getReviewItemsJSONArray(
+			backgroundTaskResult);
+
+		Assert.assertEquals(1, reviewItemsJSONArray.length());
+
+		JSONObject reviewItemJSONObject = reviewItemsJSONArray.getJSONObject(0);
+
+		_assertChangedDefaultLanguage(reviewItemJSONObject);
+
+		JSONArray droppedTextsJSONArray = reviewItemJSONObject.getJSONArray(
+			"droppedTexts");
+
+		Assert.assertEquals(1, droppedTextsJSONArray.length());
+
+		JSONObject droppedTextJSONObject = droppedTextsJSONArray.getJSONObject(
+			0);
+
+		Assert.assertEquals(
+			"description", droppedTextJSONObject.getString("fieldName"));
+		Assert.assertEquals(
+			"de_DE", droppedTextJSONObject.getString("languageId"));
+
+		JSONArray skippedTextsJSONArray = reviewItemJSONObject.getJSONArray(
+			"skippedTexts");
+
+		Assert.assertEquals(1, skippedTextsJSONArray.length());
+
+		JSONObject skippedTextJSONObject = skippedTextsJSONArray.getJSONObject(
+			0);
+
+		Assert.assertEquals(
+			"description", skippedTextJSONObject.getString("fieldName"));
+		Assert.assertEquals(
+			0,
+			skippedTextJSONObject.getJSONArray(
+				"keptLanguageIds"
+			).length());
+		Assert.assertEquals(
+			"en_US", skippedTextJSONObject.getString("sourceLanguageId"));
+		Assert.assertEquals(
+			"es_ES", skippedTextJSONObject.getString("targetLanguageId"));
 	}
 
 	@Test
@@ -4794,8 +5169,13 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 			LocaleUtil.US, RandomTestUtil.randomString()
 		).build();
 
-		ObjectEntry objectEntry = _migrateWithUnavailableDefaultLanguage(
+		JournalArticle journalArticle = _addJournalArticleWithContent(
 			contentMap, descriptionMap, titleMap);
+
+		BackgroundTaskResult backgroundTaskResult =
+			_migrateWithUnavailableDefaultLanguage(false);
+
+		ObjectEntry objectEntry = _getObjectEntry(journalArticle);
 
 		Assert.assertEquals("es_ES", objectEntry.getDefaultLanguageId());
 
@@ -4814,6 +5194,36 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 
 		Assert.assertEquals(
 			titleMap.get(LocaleUtil.SPAIN), objectEntry.getTitleValue("es_ES"));
+
+		JSONArray reviewItemsJSONArray = _getReviewItemsJSONArray(
+			backgroundTaskResult);
+
+		Assert.assertEquals(1, reviewItemsJSONArray.length());
+
+		JSONObject reviewItemJSONObject = reviewItemsJSONArray.getJSONObject(0);
+
+		_assertChangedDefaultLanguage(reviewItemJSONObject);
+
+		JSONArray copiedTextsJSONArray = reviewItemJSONObject.getJSONArray(
+			"copiedTexts");
+
+		Assert.assertEquals(0, copiedTextsJSONArray.length());
+
+		JSONArray droppedTextsJSONArray = reviewItemJSONObject.getJSONArray(
+			"droppedTexts");
+
+		Set<String> fieldNames = JSONUtil.toStringSet(
+			droppedTextsJSONArray, "fieldName");
+
+		Assert.assertTrue(
+			fieldNames.toString(),
+			fieldNames.containsAll(
+				Arrays.asList(
+					"content", "description", "friendlyURL", "title")));
+
+		Assert.assertEquals(
+			Collections.singleton("en_US"),
+			JSONUtil.toStringSet(droppedTextsJSONArray, "languageId"));
 	}
 
 	@Test
@@ -5168,6 +5578,36 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 			ServiceContextTestUtil.getServiceContext(_group.getGroupId()));
 	}
 
+	private JournalArticle _addJournalArticleWithContent(
+			Map<Locale, String> contentMap, Map<Locale, String> descriptionMap,
+			Map<Locale, String> titleMap)
+		throws Exception {
+
+		DDMForm ddmForm = DDMFormTestUtil.createDDMForm(
+			DDMFormTestUtil.createAvailableLocales(
+				LocaleUtil.SPAIN, LocaleUtil.US),
+			LocaleUtil.US);
+
+		ddmForm.addDDMFormField(
+			DDMFormTestUtil.createDDMFormField(
+				"content", "content", DDMFormFieldTypeConstants.TEXT, "string",
+				true, false, false, LocaleUtil.SPAIN, LocaleUtil.US));
+
+		DDMStructure ddmStructure = DDMStructureTestUtil.addStructure(
+			_group.getGroupId(), JournalArticle.class.getName(), ddmForm,
+			LocaleUtil.US);
+
+		return _journalArticleLocalService.addArticle(
+			null, TestPropsValues.getUserId(), _group.getGroupId(),
+			JournalFolderConstants.DEFAULT_PARENT_FOLDER_ID, titleMap,
+			descriptionMap,
+			DDMStructureTestUtil.getSampleStructuredContent(
+				"content", Collections.singletonList(contentMap),
+				LocaleUtil.toLanguageId(LocaleUtil.US)),
+			ddmStructure.getStructureId(), null,
+			ServiceContextTestUtil.getServiceContext(_group.getGroupId()));
+	}
+
 	private JournalArticle _addJournalArticleWithImage(
 			String alternativeText, FileEntry fileEntry, Locale locale)
 		throws Exception {
@@ -5319,6 +5759,20 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 
 	private DDMTemplate _addWidgetTemplate(String script) throws Exception {
 		return _addWidgetTemplate(_group.getGroupId(), script);
+	}
+
+	private void _assertChangedDefaultLanguage(
+		JSONObject reviewItemJSONObject) {
+
+		JSONObject changedDefaultLanguageJSONObject =
+			reviewItemJSONObject.getJSONObject("changedDefaultLanguage");
+
+		Assert.assertEquals(
+			"en_US",
+			changedDefaultLanguageJSONObject.getString("sourceLanguageId"));
+		Assert.assertEquals(
+			"es_ES",
+			changedDefaultLanguageJSONObject.getString("targetLanguageId"));
 	}
 
 	private void _assertContentDisplayAssetPublisher(
@@ -5691,6 +6145,40 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 			GetterUtil.getLong(values.get("file")));
 	}
 
+	private List<JSONObject> _getAttachmentJSONObjects(String fileName)
+		throws Exception {
+
+		BackgroundTask backgroundTask =
+			_backgroundTaskManager.getBackgroundTask(
+				_backgroundTaskIds.get(_backgroundTaskIds.size() - 1));
+
+		FileEntry fileEntry = null;
+
+		for (FileEntry attachmentFileEntry :
+				backgroundTask.getAttachmentsFileEntries()) {
+
+			if (Objects.equals(attachmentFileEntry.getTitle(), fileName)) {
+				fileEntry = attachmentFileEntry;
+			}
+		}
+
+		List<JSONObject> jsonObjects = new ArrayList<>();
+
+		try (BufferedReader bufferedReader = new BufferedReader(
+				new InputStreamReader(
+					new GZIPInputStream(fileEntry.getContentStream()),
+					StandardCharsets.UTF_8))) {
+
+			String line = null;
+
+			while ((line = bufferedReader.readLine()) != null) {
+				jsonObjects.add(JSONFactoryUtil.createJSONObject(line));
+			}
+		}
+
+		return jsonObjects;
+	}
+
 	private String _getContent(int wordCount) {
 		StringBundler sb = new StringBundler((wordCount * 2) + 2);
 
@@ -5890,6 +6378,26 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 			friendlyURLEntry.getUrlTitle());
 	}
 
+	private JSONArray _getReviewItemsJSONArray(
+			BackgroundTaskResult backgroundTaskResult)
+		throws Exception {
+
+		List<JSONObject> reviewItemJSONObjects = _getAttachmentJSONObjects(
+			"review-items.jsonl.gz");
+
+		JSONObject jsonObject = JSONFactoryUtil.createJSONObject(
+			backgroundTaskResult.getStatusMessage());
+
+		JSONObject reviewItemsJSONObject = jsonObject.getJSONObject(
+			"reviewItems");
+
+		Assert.assertEquals(
+			reviewItemJSONObjects.size(),
+			reviewItemsJSONObject.getLong("count"));
+
+		return JSONUtil.putAll(reviewItemJSONObjects.toArray());
+	}
+
 	private ObjectField _getTextObjectField(String name) {
 		return new TextObjectFieldBuilder(
 		).labelMap(
@@ -5939,33 +6447,8 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 			BackgroundTaskResult backgroundTaskResult)
 		throws Exception {
 
-		BackgroundTask backgroundTask =
-			_backgroundTaskManager.getBackgroundTask(
-				_backgroundTaskIds.get(_backgroundTaskIds.size() - 1));
-
-		List<FileEntry> fileEntries =
-			backgroundTask.getAttachmentsFileEntries();
-
-		Assert.assertEquals(fileEntries.toString(), 1, fileEntries.size());
-
-		FileEntry fileEntry = fileEntries.get(0);
-
-		Assert.assertEquals("url-mappings.jsonl.gz", fileEntry.getTitle());
-
-		List<JSONObject> urlMappingJSONObjects = new ArrayList<>();
-
-		try (BufferedReader bufferedReader = new BufferedReader(
-				new InputStreamReader(
-					new GZIPInputStream(fileEntry.getContentStream()),
-					StandardCharsets.UTF_8))) {
-
-			String line = null;
-
-			while ((line = bufferedReader.readLine()) != null) {
-				urlMappingJSONObjects.add(
-					JSONFactoryUtil.createJSONObject(line));
-			}
-		}
+		List<JSONObject> urlMappingJSONObjects = _getAttachmentJSONObjects(
+			"url-mappings.jsonl.gz");
 
 		JSONObject jsonObject = JSONFactoryUtil.createJSONObject(
 			backgroundTaskResult.getStatusMessage());
@@ -6001,34 +6484,11 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 			ActionKeys.VIEW);
 	}
 
-	private ObjectEntry _migrateWithUnavailableDefaultLanguage(
-			Map<Locale, String> contentMap, Map<Locale, String> descriptionMap,
-			Map<Locale, String> titleMap)
+	private BackgroundTaskResult _migrateWithUnavailableDefaultLanguage(
+			boolean migrateRepeatableFields)
 		throws Exception {
 
-		DDMForm ddmForm = DDMFormTestUtil.createDDMForm(
-			DDMFormTestUtil.createAvailableLocales(
-				LocaleUtil.SPAIN, LocaleUtil.US),
-			LocaleUtil.US);
-
-		ddmForm.addDDMFormField(
-			DDMFormTestUtil.createDDMFormField(
-				"content", "content", DDMFormFieldTypeConstants.TEXT, "string",
-				true, false, false, LocaleUtil.SPAIN, LocaleUtil.US));
-
-		DDMStructure ddmStructure = DDMStructureTestUtil.addStructure(
-			_group.getGroupId(), JournalArticle.class.getName(), ddmForm,
-			LocaleUtil.US);
-
-		JournalArticle journalArticle = _journalArticleLocalService.addArticle(
-			null, TestPropsValues.getUserId(), _group.getGroupId(),
-			JournalFolderConstants.DEFAULT_PARENT_FOLDER_ID, titleMap,
-			descriptionMap,
-			DDMStructureTestUtil.getSampleStructuredContent(
-				"content", Collections.singletonList(contentMap),
-				LocaleUtil.toLanguageId(LocaleUtil.US)),
-			ddmStructure.getStructureId(), null,
-			ServiceContextTestUtil.getServiceContext(_group.getGroupId()));
+		BackgroundTaskResult backgroundTaskResult = null;
 
 		Set<Locale> availableLocales = LanguageUtil.getCompanyAvailableLocales(
 			_group.getCompanyId());
@@ -6045,7 +6505,8 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 			LocaleThreadLocal.setDefaultLocale(LocaleUtil.SPAIN);
 			LocaleThreadLocal.setSiteDefaultLocale(LocaleUtil.SPAIN);
 
-			_assertSuccessful(_execute(_group.getGroupId(), false));
+			backgroundTaskResult = _execute(
+				_group.getGroupId(), migrateRepeatableFields, false);
 		}
 		finally {
 			LocaleThreadLocal.setDefaultLocale(originalDefaultLocale);
@@ -6055,7 +6516,9 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 				_group.getCompanyId(), availableLocales, defaultLocale);
 		}
 
-		return _getObjectEntry(journalArticle);
+		_assertSuccessful(backgroundTaskResult);
+
+		return backgroundTaskResult;
 	}
 
 	private ObjectDefinition _publishSiteScopedObjectDefinition(

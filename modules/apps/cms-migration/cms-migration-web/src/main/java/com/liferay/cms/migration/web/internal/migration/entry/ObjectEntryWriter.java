@@ -22,7 +22,10 @@ import com.liferay.object.service.ObjectEntryLocalService;
 import com.liferay.object.service.ObjectFieldLocalService;
 import com.liferay.object.service.ObjectFieldSettingLocalService;
 import com.liferay.petra.string.StringBundler;
+import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.exception.PortalException;
+import com.liferay.portal.kernel.json.JSONObject;
+import com.liferay.portal.kernel.json.JSONUtil;
 import com.liferay.portal.kernel.language.Language;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.service.ServiceContext;
@@ -32,6 +35,8 @@ import com.liferay.portal.kernel.util.DateUtil;
 import com.liferay.portal.kernel.util.GetterUtil;
 import com.liferay.portal.kernel.util.MapUtil;
 import com.liferay.portal.kernel.util.Portal;
+import com.liferay.portal.kernel.util.StringUtil;
+import com.liferay.portal.kernel.util.Validator;
 import com.liferay.portal.kernel.workflow.WorkflowConstants;
 
 import java.io.Serializable;
@@ -211,9 +216,14 @@ public class ObjectEntryWriter {
 		String availableDefaultLanguageId = _getAvailableDefaultLanguageId(
 			defaultLanguageId, depotGroupId, values);
 
+		List<JSONObject> copiedTextJSONObjects = new ArrayList<>();
+		List<JSONObject> droppedTextJSONObjects = new ArrayList<>();
+		List<JSONObject> skippedTextJSONObjects = new ArrayList<>();
+
 		_putAvailableLocalizedValues(
-			availableDefaultLanguageId, defaultLanguageId, depotGroupId,
-			values);
+			availableDefaultLanguageId, copiedTextJSONObjects,
+			defaultLanguageId, droppedTextJSONObjects, StringPool.BLANK,
+			depotGroupId, skippedTextJSONObjects, values);
 
 		values.put("externalReferenceCode", externalReferenceCode);
 
@@ -237,8 +247,9 @@ public class ObjectEntryWriter {
 			serviceContext.setAttribute(
 				"friendlyUrlMap",
 				_getAvailableLocalizedValues(
-					availableDefaultLanguageId, defaultLanguageId, depotGroupId,
-					friendlyURLMap));
+					availableDefaultLanguageId, copiedTextJSONObjects,
+					defaultLanguageId, droppedTextJSONObjects, "friendlyURL",
+					depotGroupId, friendlyURLMap, skippedTextJSONObjects));
 		}
 
 		ObjectEntry objectEntry = _objectEntryLocalService.fetchObjectEntry(
@@ -253,11 +264,9 @@ public class ObjectEntryWriter {
 
 			if (!availableDefaultLanguageId.equals(defaultLanguageId)) {
 				cmsMigrationContext.getCMSMigrationReport(
-				).addWarning(
-					StringBundler.concat(
-						"Migrated the entry ", externalReferenceCode,
-						" with the default language ",
-						availableDefaultLanguageId)
+				).addChangedDefaultLanguage(
+					objectEntry.getObjectEntryId(), defaultLanguageId,
+					availableDefaultLanguageId, objectEntry.getTitleValue()
 				);
 			}
 		}
@@ -285,6 +294,24 @@ public class ObjectEntryWriter {
 		_updateAssetEntryDates(objectDefinition, objectEntry);
 
 		objectEntry = _objectEntryLocalService.updateObjectEntry(objectEntry);
+
+		cmsMigrationContext.getCMSMigrationReport(
+		).addCopiedTexts(
+			copiedTextJSONObjects, objectEntry.getObjectEntryId(),
+			objectEntry.getTitleValue()
+		);
+
+		cmsMigrationContext.getCMSMigrationReport(
+		).addDroppedTexts(
+			droppedTextJSONObjects, objectEntry.getObjectEntryId(),
+			objectEntry.getTitleValue()
+		);
+
+		cmsMigrationContext.getCMSMigrationReport(
+		).addSkippedTexts(
+			skippedTextJSONObjects, objectEntry.getObjectEntryId(),
+			objectEntry.getTitleValue()
+		);
 
 		long groupId = cmsMigrationContext.getSourceGroupId();
 
@@ -327,6 +354,10 @@ public class ObjectEntryWriter {
 		ServiceContext serviceContext = _getServiceContext(
 			approved, cmsMigrationContext);
 
+		List<JSONObject> copiedTextJSONObjects = new ArrayList<>();
+		List<JSONObject> droppedTextJSONObjects = new ArrayList<>();
+		List<JSONObject> skippedTextJSONObjects = new ArrayList<>();
+
 		for (int i = 0; i < itemObjectEntryValuesList.size(); i++) {
 			ObjectEntryValues itemObjectEntryValues =
 				itemObjectEntryValuesList.get(i);
@@ -335,7 +366,10 @@ public class ObjectEntryWriter {
 				itemObjectEntryValues.getValues());
 
 			_putAvailableLocalizedValues(
-				defaultLanguageId, defaultLanguageId, depotGroupId, values);
+				defaultLanguageId, copiedTextJSONObjects, defaultLanguageId,
+				droppedTextJSONObjects,
+				StringBundler.concat(ddmFormField.getName(), " ", i + 1, " > "),
+				depotGroupId, skippedTextJSONObjects, values);
 
 			String externalReferenceCode =
 				CMSMigrationDDMFormFieldUtil.
@@ -375,6 +409,24 @@ public class ObjectEntryWriter {
 			itemObjectEntries.add(
 				_objectEntryLocalService.updateObjectEntry(itemObjectEntry));
 		}
+
+		cmsMigrationContext.getCMSMigrationReport(
+		).addCopiedTexts(
+			copiedTextJSONObjects, objectEntry.getObjectEntryId(),
+			objectEntry.getTitleValue()
+		);
+
+		cmsMigrationContext.getCMSMigrationReport(
+		).addDroppedTexts(
+			droppedTextJSONObjects, objectEntry.getObjectEntryId(),
+			objectEntry.getTitleValue()
+		);
+
+		cmsMigrationContext.getCMSMigrationReport(
+		).addSkippedTexts(
+			skippedTextJSONObjects, objectEntry.getObjectEntryId(),
+			objectEntry.getTitleValue()
+		);
 
 		_deleteRepeatableGroupItems(
 			ddmFormField, depotGroupId, itemObjectEntryValuesList.size(),
@@ -446,24 +498,86 @@ public class ObjectEntryWriter {
 	}
 
 	private <T> HashMap<String, T> _getAvailableLocalizedValues(
-		String availableDefaultLanguageId, String defaultLanguageId,
-		long groupId, Map<String, T> localizedValues) {
+		String availableDefaultLanguageId,
+		List<JSONObject> copiedTextJSONObjects, String defaultLanguageId,
+		List<JSONObject> droppedTextJSONObjects, String fieldName, long groupId,
+		Map<String, T> localizedValues,
+		List<JSONObject> skippedTextJSONObjects) {
 
 		HashMap<String, T> availableLocalizedValues = new HashMap<>();
 
 		for (Map.Entry<String, T> entry : localizedValues.entrySet()) {
-			if (_language.isAvailableLocale(groupId, entry.getKey())) {
-				availableLocalizedValues.put(entry.getKey(), entry.getValue());
+			String languageId = entry.getKey();
+
+			if (_language.isAvailableLocale(groupId, languageId)) {
+				availableLocalizedValues.put(languageId, entry.getValue());
+			}
+			else if (Validator.isNotNull(entry.getValue()) &&
+					 (!languageId.equals(defaultLanguageId) ||
+					  Validator.isNotNull(
+						  localizedValues.get(availableDefaultLanguageId)))) {
+
+				droppedTextJSONObjects.add(
+					JSONUtil.put(
+						"fieldName", fieldName
+					).put(
+						"languageId", languageId
+					));
 			}
 		}
 
-		if (!availableLocalizedValues.containsKey(availableDefaultLanguageId) &&
-			localizedValues.containsKey(defaultLanguageId)) {
+		if (Validator.isNotNull(
+				availableLocalizedValues.get(availableDefaultLanguageId))) {
 
-			availableLocalizedValues.put(
-				availableDefaultLanguageId,
-				localizedValues.get(defaultLanguageId));
+			return availableLocalizedValues;
 		}
+
+		if (Validator.isNull(localizedValues.get(defaultLanguageId))) {
+			Set<String> keptLanguageIds = new TreeSet<>();
+			boolean textFound = false;
+
+			for (Map.Entry<String, T> entry : localizedValues.entrySet()) {
+				if (Validator.isNull(entry.getValue())) {
+					continue;
+				}
+
+				textFound = true;
+
+				if (availableLocalizedValues.containsKey(entry.getKey())) {
+					keptLanguageIds.add(entry.getKey());
+				}
+			}
+
+			if (!textFound) {
+				return availableLocalizedValues;
+			}
+
+			skippedTextJSONObjects.add(
+				JSONUtil.put(
+					"fieldName", fieldName
+				).put(
+					"keptLanguageIds",
+					JSONUtil.putAll(keptLanguageIds.toArray())
+				).put(
+					"sourceLanguageId", defaultLanguageId
+				).put(
+					"targetLanguageId", availableDefaultLanguageId
+				));
+
+			return availableLocalizedValues;
+		}
+
+		availableLocalizedValues.put(
+			availableDefaultLanguageId, localizedValues.get(defaultLanguageId));
+
+		copiedTextJSONObjects.add(
+			JSONUtil.put(
+				"fieldName", fieldName
+			).put(
+				"sourceLanguageId", defaultLanguageId
+			).put(
+				"targetLanguageId", availableDefaultLanguageId
+			));
 
 		return availableLocalizedValues;
 	}
@@ -520,8 +634,11 @@ public class ObjectEntryWriter {
 	}
 
 	private void _putAvailableLocalizedValues(
-		String availableDefaultLanguageId, String defaultLanguageId,
-		long groupId, Map<String, Serializable> values) {
+		String availableDefaultLanguageId,
+		List<JSONObject> copiedTextJSONObjects, String defaultLanguageId,
+		List<JSONObject> droppedTextJSONObjects, String fieldNamePrefix,
+		long groupId, List<JSONObject> skippedTextJSONObjects,
+		Map<String, Serializable> values) {
 
 		for (Map.Entry<String, Serializable> entry : values.entrySet()) {
 			String key = entry.getKey();
@@ -529,8 +646,11 @@ public class ObjectEntryWriter {
 			if (key.endsWith("_i18n") && (entry.getValue() instanceof Map)) {
 				entry.setValue(
 					(Serializable)_getAvailableLocalizedValues(
-						availableDefaultLanguageId, defaultLanguageId, groupId,
-						(Map<String, Serializable>)entry.getValue()));
+						availableDefaultLanguageId, copiedTextJSONObjects,
+						defaultLanguageId, droppedTextJSONObjects,
+						fieldNamePrefix + StringUtil.removeLast(key, "_i18n"),
+						groupId, (Map<String, Serializable>)entry.getValue(),
+						skippedTextJSONObjects));
 			}
 		}
 	}

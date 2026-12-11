@@ -29,6 +29,7 @@ import com.liferay.portal.kernel.security.permission.PermissionChecker;
 import com.liferay.portal.kernel.theme.ThemeDisplay;
 import com.liferay.portal.kernel.util.FastDateFormatFactoryUtil;
 import com.liferay.portal.kernel.util.GetterUtil;
+import com.liferay.portal.kernel.util.HttpComponentsUtil;
 import com.liferay.portal.kernel.util.ListUtil;
 import com.liferay.portal.kernel.util.MapUtil;
 import com.liferay.portal.kernel.util.Validator;
@@ -89,6 +90,15 @@ public class CMSMigrationUtil {
 		}
 
 		return backgroundTask;
+	}
+
+	public static String getEditContentItemURL(
+		long objectEntryId, ThemeDisplay themeDisplay) {
+
+		return HttpComponentsUtil.addParameter(
+			themeDisplay.getPortalURL() + themeDisplay.getPathMain() +
+				"/cms/edit_content_item",
+			"objectEntryId", objectEntryId);
 	}
 
 	public static JSONArray getMigrationsJSONArray(
@@ -265,6 +275,7 @@ public class CMSMigrationUtil {
 
 			if ((depotEntry != null) &&
 				(cmsMigrationReport.hasErrors() ||
+				 cmsMigrationReport.hasReviewItems() ||
 				 cmsMigrationReport.hasWarnings())) {
 
 				jsonObject.put(
@@ -277,6 +288,23 @@ public class CMSMigrationUtil {
 						"backgroundTaskId", backgroundTask.getBackgroundTaskId()
 					).buildString());
 			}
+		}
+
+		if (cmsMigrationReport.hasReviewItems()) {
+			jsonObject.put(
+				"reviewItems",
+				JSONUtil.put(
+					"count", cmsMigrationReport.getReviewItemsCount()
+				).put(
+					"itemsURL",
+					ResourceURLBuilder.createResourceURL(
+						liferayPortletResponse
+					).setParameter(
+						"backgroundTaskId", backgroundTask.getBackgroundTaskId()
+					).setResourceID(
+						"/cms_migration/get_review_items"
+					).buildString()
+				));
 		}
 
 		if (cmsMigrationReport.getURLMappingsCount() > 0) {
