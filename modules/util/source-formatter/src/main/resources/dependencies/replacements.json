@@ -6709,6 +6709,14 @@
 		"issueKey": "LPD-119589"
 	},
 	{
+		"from": "regex:\\_props\\.(?<methodName>)",
+		"issueKey": "LPD-119769",
+		"newImports": [
+			"com.liferay.portal.kernel.util.PropsUtil"
+		],
+		"to": "PropsUtil.${methodName}"
+	},
+	{
 		"classNames": [
 			"ClassNameLocalService",
 			"ClassNameLocalServiceUtil",
