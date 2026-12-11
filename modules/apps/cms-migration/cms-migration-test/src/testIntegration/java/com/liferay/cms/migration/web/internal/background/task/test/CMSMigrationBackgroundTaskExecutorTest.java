@@ -1448,6 +1448,46 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 	}
 
 	@Test
+	public void testExecuteWithMissingStructureRepeatableGroupsObjectFolder()
+		throws Exception {
+
+		ObjectFolder objectFolder =
+			_objectFolderLocalService.getObjectFolderByExternalReferenceCode(
+				ObjectFolderConstants.
+					EXTERNAL_REFERENCE_CODE_STRUCTURE_REPEATABLE_GROUPS,
+				_group.getCompanyId());
+
+		_objectFolderLocalService.deleteObjectFolder(objectFolder);
+
+		_assertSuccessful(_execute(_group.getGroupId(), false));
+
+		objectFolder =
+			_objectFolderLocalService.getObjectFolderByExternalReferenceCode(
+				ObjectFolderConstants.
+					EXTERNAL_REFERENCE_CODE_STRUCTURE_REPEATABLE_GROUPS,
+				_group.getCompanyId());
+
+		Role role = _roleLocalService.getRole(
+			_group.getCompanyId(), RoleConstants.CMS_ADMINISTRATOR);
+
+		Assert.assertTrue(
+			_resourcePermissionLocalService.hasResourcePermission(
+				_group.getCompanyId(), ObjectFolder.class.getName(),
+				ResourceConstants.SCOPE_INDIVIDUAL,
+				String.valueOf(objectFolder.getObjectFolderId()),
+				role.getRoleId(), ActionKeys.VIEW));
+
+		Date modifiedDate = objectFolder.getModifiedDate();
+
+		_assertSuccessful(_execute(_group.getGroupId(), false));
+
+		objectFolder = _objectFolderLocalService.getObjectFolder(
+			objectFolder.getObjectFolderId());
+
+		Assert.assertEquals(modifiedDate, objectFolder.getModifiedDate());
+	}
+
+	@Test
 	public void testExecuteWithNumericDDMFormField() throws Exception {
 		DDMForm ddmForm = DDMFormTestUtil.createDDMForm("name");
 

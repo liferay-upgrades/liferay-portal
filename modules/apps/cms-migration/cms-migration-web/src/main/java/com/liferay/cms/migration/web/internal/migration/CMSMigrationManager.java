@@ -18,6 +18,7 @@ import com.liferay.cms.migration.web.internal.migration.reference.HTMLReferenceR
 import com.liferay.cms.migration.web.internal.migration.reference.LayoutReferenceRewriter;
 import com.liferay.cms.migration.web.internal.migration.reference.PortletReferenceRewriter;
 import com.liferay.cms.migration.web.internal.migration.reference.SiteNavigationMenuItemReferenceRewriter;
+import com.liferay.cms.migration.web.internal.migration.structure.CMSBatchEngineUnitImporter;
 import com.liferay.cms.migration.web.internal.migration.structure.ObjectDefinitionMigrator;
 import com.liferay.cms.migration.web.internal.migration.structure.StructureEditPageResetter;
 import com.liferay.cms.migration.web.internal.migration.template.DisplayPageTemplateMigrator;
@@ -65,6 +66,7 @@ public class CMSMigrationManager {
 		AssetEntryLocalService assetEntryLocalService,
 		AssetListEntryReferenceRewriter assetListEntryReferenceRewriter,
 		BlogsEntryMigrator blogsEntryMigrator,
+		CMSBatchEngineUnitImporter cmsBatchEngineUnitImporter,
 		CMSMigrationBackgroundTaskStatusMessageSender
 			cmsMigrationBackgroundTaskStatusMessageSender,
 		DepotEntryGroupRelLocalService depotEntryGroupRelLocalService,
@@ -91,6 +93,7 @@ public class CMSMigrationManager {
 		_assetEntryLocalService = assetEntryLocalService;
 		_assetListEntryReferenceRewriter = assetListEntryReferenceRewriter;
 		_blogsEntryMigrator = blogsEntryMigrator;
+		_cmsBatchEngineUnitImporter = cmsBatchEngineUnitImporter;
 		_cmsMigrationBackgroundTaskStatusMessageSender =
 			cmsMigrationBackgroundTaskStatusMessageSender;
 		_depotEntryGroupRelLocalService = depotEntryGroupRelLocalService;
@@ -118,6 +121,8 @@ public class CMSMigrationManager {
 
 	public void migrate(CMSMigrationContext cmsMigrationContext)
 		throws Exception {
+
+		_cmsBatchEngineUnitImporter.importBatchEngineUnits(cmsMigrationContext);
 
 		boolean indexReadOnly = IndexStatusManagerThreadLocal.isIndexReadOnly();
 
@@ -481,6 +486,7 @@ public class CMSMigrationManager {
 	private final AssetListEntryReferenceRewriter
 		_assetListEntryReferenceRewriter;
 	private final BlogsEntryMigrator _blogsEntryMigrator;
+	private final CMSBatchEngineUnitImporter _cmsBatchEngineUnitImporter;
 	private final CMSMigrationBackgroundTaskStatusMessageSender
 		_cmsMigrationBackgroundTaskStatusMessageSender;
 	private final DepotEntryGroupRelLocalService
