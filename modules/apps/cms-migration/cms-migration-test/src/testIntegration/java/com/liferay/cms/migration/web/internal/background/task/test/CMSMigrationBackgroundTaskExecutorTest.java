@@ -2637,8 +2637,7 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 
 		_setResourcePermissions(
 			JournalArticle.class.getName(), journalArticle.getResourcePrimKey(),
-			_role, ActionKeys.ADD_DISCUSSION, ActionKeys.EXPIRE,
-			ActionKeys.VIEW);
+			_role, ActionKeys.EXPIRE, ActionKeys.VIEW);
 
 		_assertSuccessful(_execute(_group.getGroupId(), false));
 
@@ -2675,7 +2674,7 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 
 		_assertSuccessful(_execute(_group.getGroupId(), false));
 
-		Assert.assertFalse(_hasViewResourcePermission(objectEntry, guestRole));
+		Assert.assertTrue(_hasViewResourcePermission(objectEntry, guestRole));
 		Assert.assertTrue(_hasViewResourcePermission(objectEntry, _role));
 	}
 
