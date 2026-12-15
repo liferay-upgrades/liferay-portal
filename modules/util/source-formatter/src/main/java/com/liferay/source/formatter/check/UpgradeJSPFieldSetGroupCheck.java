@@ -5,6 +5,7 @@
 
 package com.liferay.source.formatter.check;
 
+import com.liferay.petra.string.StringBundler;
 import com.liferay.portal.kernel.util.StringUtil;
 
 import java.util.regex.Matcher;
@@ -20,17 +21,33 @@ public class UpgradeJSPFieldSetGroupCheck
 	protected String formatMatcherIteration(
 		String content, String newContent, Matcher matcher) {
 
-		return StringUtil.removeSubstring(newContent, matcher.group());
+		String indent = matcher.group(1);
+
+		Matcher lineMatcher = _lineBreakPattern.matcher(matcher.group(2));
+
+		return StringUtil.replaceFirst(
+			newContent, matcher.group(),
+			StringBundler.concat(
+				indent, "<div class=\"sheet\">\n", indent,
+				"\t<div class=\"panel-group panel-group-flush\">",
+				lineMatcher.replaceAll("\n\t"), "</div>\n", indent, "</div>"));
 	}
 
 	@Override
 	protected Pattern getPattern() {
-		return Pattern.compile("\\t*<[^;]?liferay-frontend\\:fieldset-group>");
+		return _fieldSetGroupPattern;
 	}
 
 	@Override
 	protected String[] getValidExtensions() {
 		return new String[] {"jsp"};
 	}
+
+	private static final Pattern _fieldSetGroupPattern = Pattern.compile(
+		"(\\t*)<liferay-frontend:fieldset-group(?:\\s[^>]*)?>(.*?)" +
+			"</liferay-frontend:fieldset-group>",
+		Pattern.DOTALL);
+	private static final Pattern _lineBreakPattern = Pattern.compile(
+		"\n(?!\n)");
 
 }
