@@ -6567,6 +6567,22 @@
 	},
 	{
 		"classNames": [
+			"Queries"
+		],
+		"from": "regex:(\\w+)\\.(?<methodName>booleanQuery|boosting|commonTerms|constantScore|dateRangeTerm|disMax|documentIdentifier|exists|functionScore|fuzzy|geoBoundingBox|geoDistance|geoDistanceRange|geoPolygon|geoShape|ids|match|matchAll|matchPhrase|matchPhrasePrefix|moreLikeThis|multiMatch|nested|percolate|prefix|rangeTerm|regex|script|simpleString|string|term|terms|termsSet|wildcard|wrapper)",
+		"issueKey": "LPD-102949",
+		"newImports": [
+			"com.liferay.portal.search.query.QueriesUtil"
+		],
+		"to": "QueriesUtil.${methodName}"
+	},
+	{
+		"from": "regex:\\n?\\t?@(Inject|Reference)\\s+(private|protected)\\s+(static\\s+)?Queries\\s+\\w+;\\n?",
+		"issueKey": "LPD-102949",
+		"to": ""
+	},
+	{
+		"classNames": [
 			"CommerceOrderLocalService",
 			"CommerceOrderLocalServiceUtil",
 			"CommerceOrderLocalServiceWrapper",
