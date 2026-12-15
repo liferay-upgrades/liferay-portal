@@ -6567,6 +6567,19 @@
 	},
 	{
 		"classNames": [
+			"BasePortletDataHandler"
+		],
+		"classStructurePattern": true,
+		"issueKey": "LPD-102951",
+		"methodsToFormat": [
+			{
+				"from": "regex:\\b(?<methodName>getExport|getExportConfiguration|getExportMetadata|getImport|getImportConfiguration|getImportMetadata|getStaging|setExport|setExportMetadata|setImport|setImportMetadata|setStaging)Controls\\(",
+				"to": "${methodName}PortletDataHandlerControls("
+			}
+		]
+	},
+	{
+		"classNames": [
 			"CommerceOrderLocalService",
 			"CommerceOrderLocalServiceUtil",
 			"CommerceOrderLocalServiceWrapper",
