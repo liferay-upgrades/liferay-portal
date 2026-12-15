@@ -1,0 +1,70 @@
+/**
+ * SPDX-FileCopyrightText: (c) 2026 Liferay, Inc. https://liferay.com
+ * SPDX-License-Identifier: LGPL-2.1-or-later OR LicenseRef-Liferay-DXP-EULA-2.0.0-2023-06
+ */
+
+package com.liferay.source.formatter.dependencies.upgrade;
+
+import com.liferay.portal.search.query.QueriesUtil;
+
+/**
+ * @author Marcos Bernardo Jr.
+ */
+public class LPD_102949 {
+
+	public void method() {
+		QueriesUtil.booleanQuery();
+		QueriesUtil.boosting(null, null);
+		QueriesUtil.commonTerms(null, null);
+		QueriesUtil.constantScore(null);
+		QueriesUtil.dateRangeTerm(null, false, false, null, null);
+		QueriesUtil.disMax();
+		QueriesUtil.documentIdentifier(null, null, null);
+		QueriesUtil.exists(null);
+		QueriesUtil.functionScore(null);
+		QueriesUtil.fuzzy(null, null);
+		QueriesUtil.geoBoundingBox(null, null, null);
+		QueriesUtil.geoDistance(null, null, null);
+		QueriesUtil.geoDistanceRange(null, false, false, null, null, null);
+		QueriesUtil.geoPolygon(null);
+		QueriesUtil.geoShape(null, null);
+		QueriesUtil.ids();
+		QueriesUtil.match(null, null);
+		QueriesUtil.matchAll();
+		QueriesUtil.matchPhrase(null, null);
+		QueriesUtil.matchPhrasePrefix(null, null);
+		QueriesUtil.moreLikeThis(null);
+		QueriesUtil.multiMatch(null, null);
+		QueriesUtil.nested(null, null);
+		QueriesUtil.percolate(null, null);
+		QueriesUtil.prefix(null, null);
+		QueriesUtil.rangeTerm(null, false, false);
+		QueriesUtil.regex(null, null);
+		QueriesUtil.script(null);
+		QueriesUtil.simpleString(null);
+		QueriesUtil.string(null);
+		QueriesUtil.term(null, null);
+		QueriesUtil.terms(null);
+		QueriesUtil.termsSet(null, null);
+		QueriesUtil.wildcard(null, null);
+		QueriesUtil.wrapper(null);
+	}
+
+	public void method(
+		File file, Pattern pattern, Queries queries, String string) {
+
+		file.exists();
+		pattern.matcher(null);
+		QueriesUtil.term(null, null);
+		string.matches(null);
+	}
+
+	public void methodWithInjectedQueries() {
+		QueriesUtil.term(null, null);
+	}
+
+	public void methodWithProtectedQueries() {
+		QueriesUtil.term(null, null);
+	}
+
+}
