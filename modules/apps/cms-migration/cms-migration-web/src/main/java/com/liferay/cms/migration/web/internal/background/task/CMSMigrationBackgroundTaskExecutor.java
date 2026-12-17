@@ -14,6 +14,8 @@ import com.liferay.asset.list.service.AssetListEntryAssetEntryRelLocalService;
 import com.liferay.asset.list.service.AssetListEntryLocalService;
 import com.liferay.asset.list.service.AssetListEntrySegmentsEntryRelLocalService;
 import com.liferay.asset.publisher.util.AssetPublisherHelper;
+import com.liferay.batch.engine.unit.BatchEngineUnitProcessor;
+import com.liferay.batch.engine.unit.BatchEngineUnitReader;
 import com.liferay.blogs.service.BlogsEntryLocalService;
 import com.liferay.cms.migration.web.internal.migration.CMSMigrationContext;
 import com.liferay.cms.migration.web.internal.migration.CMSMigrationManager;
@@ -45,6 +47,7 @@ import com.liferay.cms.migration.web.internal.migration.reference.PortletReferen
 import com.liferay.cms.migration.web.internal.migration.reference.ServiceCallRewriter;
 import com.liferay.cms.migration.web.internal.migration.reference.SiteNavigationMenuItemReferenceRewriter;
 import com.liferay.cms.migration.web.internal.migration.reference.WidgetTemplateScriptRewriter;
+import com.liferay.cms.migration.web.internal.migration.structure.CMSBatchEngineUnitImporter;
 import com.liferay.cms.migration.web.internal.migration.structure.ObjectDefinitionMigrator;
 import com.liferay.cms.migration.web.internal.migration.structure.ObjectDefinitionScopeConverter;
 import com.liferay.cms.migration.web.internal.migration.structure.StructureEditPageResetter;
@@ -138,6 +141,8 @@ import java.io.Serializable;
 import java.util.List;
 import java.util.Map;
 
+import org.osgi.framework.BundleContext;
+import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Reference;
 
@@ -289,6 +294,11 @@ public class CMSMigrationBackgroundTaskExecutor
 		getBackgroundTaskStatusMessageTranslator() {
 
 		return _backgroundTaskStatusMessageTranslator;
+	}
+
+	@Activate
+	protected void activate(BundleContext bundleContext) {
+		_bundleContext = bundleContext;
 	}
 
 	private CMSMigrationManager _createCMSMigrationManager(
@@ -477,9 +487,16 @@ public class CMSMigrationBackgroundTaskExecutor
 				_groupLocalService, _layoutLocalService,
 				_layoutPageTemplateEntryLocalService, _portal);
 
+		CMSBatchEngineUnitImporter cmsBatchEngineUnitImporter =
+			new CMSBatchEngineUnitImporter(
+				_batchEngineUnitProcessor, _batchEngineUnitReader,
+				_bundleContext, _objectDefinitionLocalService,
+				_objectFolderLocalService);
+
 		return new CMSMigrationManager(
 			_assetEntryLocalService, assetListEntryReferenceRewriter,
-			blogsEntryMigrator, cmsMigrationBackgroundTaskStatusMessageSender,
+			blogsEntryMigrator, cmsBatchEngineUnitImporter,
+			cmsMigrationBackgroundTaskStatusMessageSender,
 			_depotEntryGroupRelLocalService, displayPageTemplateMigrator,
 			fileEntryMigrator, folderMigrator,
 			new FragmentEntryMigrator(
@@ -545,7 +562,15 @@ public class CMSMigrationBackgroundTaskExecutor
 			new CMSMigrationBackgroundTaskStatusMessageTranslator();
 
 	@Reference
+	private BatchEngineUnitProcessor _batchEngineUnitProcessor;
+
+	@Reference
+	private BatchEngineUnitReader _batchEngineUnitReader;
+
+	@Reference
 	private BlogsEntryLocalService _blogsEntryLocalService;
+
+	private BundleContext _bundleContext;
 
 	@Reference
 	private DDMFieldLocalService _ddmFieldLocalService;
