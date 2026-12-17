@@ -16,8 +16,10 @@ import com.liferay.journal.service.JournalFolderLocalService;
 import com.liferay.object.constants.ObjectEntryFolderConstants;
 import com.liferay.object.model.ObjectEntryFolder;
 import com.liferay.object.service.ObjectEntryFolderLocalService;
+import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.exception.PortalException;
+import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.ModelHintsUtil;
 import com.liferay.portal.kernel.util.HashMapBuilder;
 import com.liferay.portal.kernel.util.LocaleUtil;
@@ -88,6 +90,14 @@ public class FolderMigrator {
 			objectEntryFolder.getObjectEntryFolderId());
 	}
 
+	private String _appendSuffix(int maxLength, String name, String suffix) {
+		if ((name.length() + suffix.length()) > maxLength) {
+			name = name.substring(0, maxLength - suffix.length());
+		}
+
+		return name + suffix;
+	}
+
 	private ObjectEntryFolder _getOrAddObjectEntryFolder(
 			CMSMigrationContext cmsMigrationContext, String description,
 			String externalReferenceCode, long folderId, String name,
@@ -110,15 +120,84 @@ public class FolderMigrator {
 			CMSMigrationConstants.PHASE_FOLDERS
 		);
 
+		int maxLength = ModelHintsUtil.getMaxLength(
+			ObjectEntryFolder.class.getName(), "name");
+
+		String objectEntryFolderName = name;
+
+		String folderIdSuffix = StringPool.DASH + folderId;
+
+		if (name.length() > maxLength) {
+			cmsMigrationContext.getCMSMigrationReport(
+			).addWarning(
+				"Truncated the name of the folder " + name
+			);
+
+			objectEntryFolderName = _appendSuffix(
+				maxLength, name, folderIdSuffix);
+		}
+
+		ObjectEntryFolder duplicateObjectEntryFolder =
+			_objectEntryFolderLocalService.fetchObjectEntryFolder(
+				cmsMigrationContext.getDepotGroupId(),
+				cmsMigrationContext.getCompanyId(), parentObjectEntryFolderId,
+				objectEntryFolderName);
+
+		String label = name;
+
+		if (duplicateObjectEntryFolder != null) {
+			Group sourceGroup = cmsMigrationContext.getSourceGroup();
+
+			String suffix = StringBundler.concat(
+				" (",
+				sourceGroup.getDescriptiveName(LocaleUtil.getSiteDefault()),
+				")");
+
+			if (suffix.length() <= maxLength) {
+				objectEntryFolderName = _appendSuffix(maxLength, name, suffix);
+
+				duplicateObjectEntryFolder =
+					_objectEntryFolderLocalService.fetchObjectEntryFolder(
+						cmsMigrationContext.getDepotGroupId(),
+						cmsMigrationContext.getCompanyId(),
+						parentObjectEntryFolderId, objectEntryFolderName);
+			}
+
+			for (int i = 0; duplicateObjectEntryFolder != null; i++) {
+				suffix = folderIdSuffix;
+
+				if (i > 0) {
+					suffix = folderIdSuffix + StringPool.DASH + i;
+				}
+
+				objectEntryFolderName = _appendSuffix(maxLength, name, suffix);
+
+				duplicateObjectEntryFolder =
+					_objectEntryFolderLocalService.fetchObjectEntryFolder(
+						cmsMigrationContext.getDepotGroupId(),
+						cmsMigrationContext.getCompanyId(),
+						parentObjectEntryFolderId, objectEntryFolderName);
+			}
+
+			label = name + suffix;
+
+			cmsMigrationContext.getCMSMigrationReport(
+			).addWarning(
+				StringBundler.concat(
+					"Renamed the folder ", name, " to ", objectEntryFolderName,
+					" because the parent folder already has a folder named ",
+					name)
+			);
+		}
+
 		return _objectEntryFolderLocalService.addObjectEntryFolder(
 			externalReferenceCode, cmsMigrationContext.getDepotGroupId(),
 			cmsMigrationContext.getUserId(), parentObjectEntryFolderId,
 			description,
 			HashMapBuilder.put(
-				LocaleUtil.getSiteDefault(), name
+				LocaleUtil.getSiteDefault(), label
 			).build(),
-			_truncateName(cmsMigrationContext, folderId, name),
-			cmsMigrationContext.getServiceContext());
+			objectEntryFolderName, cmsMigrationContext.getServiceContext());
 	}
 
 	private ObjectEntryFolder _getRootObjectEntryFolder(
@@ -188,26 +267,6 @@ public class FolderMigrator {
 				cmsMigrationContext, journalFolder.getFolderId(),
 				objectEntryFolder.getObjectEntryFolderId());
 		}
-	}
-
-	private String _truncateName(
-		CMSMigrationContext cmsMigrationContext, long folderId, String name) {
-
-		int maxLength = ModelHintsUtil.getMaxLength(
-			ObjectEntryFolder.class.getName(), "name");
-
-		if (name.length() <= maxLength) {
-			return name;
-		}
-
-		cmsMigrationContext.getCMSMigrationReport(
-		).addWarning(
-			"Truncated the name of the folder " + name
-		);
-
-		String suffix = StringPool.DASH + folderId;
-
-		return name.substring(0, maxLength - suffix.length()) + suffix;
 	}
 
 	private final DLFolderLocalService _dlFolderLocalService;
