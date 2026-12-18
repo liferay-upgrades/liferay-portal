@@ -6710,6 +6710,22 @@
 	},
 	{
 		"classNames": [
+			"Props"
+		],
+		"from": "regex:(\\w+)\\.(?<methodName>contains|get|getArray|getProperties)",
+		"issueKey": "LPD-119769",
+		"newImports": [
+			"com.liferay.portal.kernel.util.PropsUtil"
+		],
+		"to": "PropsUtil.${methodName}"
+	},
+	{
+		"from": "regex:\\s*@Reference(?:\\([^)]*\\))?\\s+(?:private\\s+|protected\\s+|public\\s+)?Props\\s+\\w+\\s*;",
+		"issueKey": "LPD-119769",
+		"to": ""
+	},
+	{
+		"classNames": [
 			"ClassNameLocalService",
 			"ClassNameLocalServiceUtil",
 			"ClassNameLocalServiceWrapper",
