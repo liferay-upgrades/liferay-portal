@@ -186,6 +186,7 @@ import com.liferay.portal.kernel.util.HtmlUtil;
 import com.liferay.portal.kernel.util.ListUtil;
 import com.liferay.portal.kernel.util.LocaleThreadLocal;
 import com.liferay.portal.kernel.util.LocaleUtil;
+import com.liferay.portal.kernel.util.MapUtil;
 import com.liferay.portal.kernel.util.Portal;
 import com.liferay.portal.kernel.util.PortletKeys;
 import com.liferay.portal.kernel.util.ProxyUtil;
@@ -478,6 +479,45 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 		Assert.assertEquals(
 			attachmentFileEntry.getFileEntryId(),
 			GetterUtil.getLong(values.get("image")));
+	}
+
+	@Test
+	public void testExecuteWithBlankDefaultLanguageAndTranslation()
+		throws Exception {
+
+		Map<Locale, String> descriptionMap = HashMapBuilder.put(
+			LocaleUtil.GERMANY, RandomTestUtil.randomString()
+		).build();
+
+		JournalArticle journalArticle = _addJournalArticle(
+			HashMapBuilder.put(
+				LocaleUtil.US, RandomTestUtil.randomString()
+			).build(),
+			descriptionMap,
+			HashMapBuilder.put(
+				LocaleUtil.US, RandomTestUtil.randomString()
+			).build());
+
+		BackgroundTaskResult backgroundTaskResult = _execute(
+			_group.getGroupId(), false);
+
+		_assertSuccessful(backgroundTaskResult);
+
+		ObjectEntry objectEntry = _getObjectEntry(journalArticle);
+
+		Map<String, Serializable> values = objectEntry.getValues();
+
+		Assert.assertEquals(
+			HashMapBuilder.put(
+				"de_DE", descriptionMap.get(LocaleUtil.GERMANY)
+			).build(),
+			values.get("description_i18n"));
+
+		String statusMessage = backgroundTaskResult.getStatusMessage();
+
+		Assert.assertFalse(
+			statusMessage,
+			statusMessage.contains("because the space only supports"));
 	}
 
 	@Test
@@ -2843,6 +2883,73 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 		values = itemObjectEntry.getValues();
 
 		Assert.assertEquals(5L, GetterUtil.getLong(values.get("numeric")));
+	}
+
+	@Test
+	public void testExecuteWithRequiredFieldWithoutText() throws Exception {
+		DDMStructure ddmStructure = _addDDMStructure();
+
+		JournalArticle journalArticle = _addJournalArticle(
+			HashMapBuilder.put(
+				LocaleUtil.US, RandomTestUtil.randomString()
+			).build(),
+			ddmStructure,
+			HashMapBuilder.put(
+				LocaleUtil.US, RandomTestUtil.randomString()
+			).build(),
+			HashMapBuilder.put(
+				LocaleUtil.US, RandomTestUtil.randomString()
+			).build());
+
+		_assertSuccessful(_execute(_group.getGroupId(), false));
+
+		ObjectEntry objectEntry = _getObjectEntry(journalArticle);
+
+		ObjectField objectField = _objectFieldLocalService.getObjectField(
+			objectEntry.getObjectDefinitionId(), "description");
+
+		objectField.setRequired(true);
+
+		_objectFieldLocalService.updateObjectField(objectField);
+
+		journalArticle = _addJournalArticle(
+			HashMapBuilder.put(
+				LocaleUtil.US, RandomTestUtil.randomString()
+			).build(),
+			ddmStructure,
+			HashMapBuilder.put(
+				LocaleUtil.GERMANY, RandomTestUtil.randomString()
+			).build(),
+			HashMapBuilder.put(
+				LocaleUtil.US, RandomTestUtil.randomString()
+			).build());
+
+		BackgroundTaskResult backgroundTaskResult =
+			_executeWithUnavailableDefaultLanguage();
+
+		objectEntry = _getObjectEntry(journalArticle);
+
+		Map<String, Serializable> values = objectEntry.getValues();
+
+		Assert.assertEquals(
+			HashMapBuilder.put(
+				"es_ES", "[automatic_text]"
+			).build(),
+			values.get("description_i18n"));
+
+		String statusMessage = backgroundTaskResult.getStatusMessage();
+
+		Assert.assertTrue(
+			statusMessage,
+			statusMessage.contains(
+				StringBundler.concat(
+					"Migrated the entry ",
+					objectEntry.getExternalReferenceCode(),
+					" with [automatic_text] in description because required ",
+					"fields need text in es_ES")));
+		Assert.assertFalse(
+			statusMessage,
+			statusMessage.contains("because the space only supports"));
 	}
 
 	@Test
@@ -6123,8 +6230,13 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 			LocaleUtil.US, RandomTestUtil.randomString()
 		).build();
 
-		ObjectEntry objectEntry = _migrateWithUnavailableDefaultLanguage(
+		JournalArticle journalArticle = _addJournalArticle(
 			contentMap, descriptionMap, titleMap);
+
+		BackgroundTaskResult backgroundTaskResult =
+			_executeWithUnavailableDefaultLanguage();
+
+		ObjectEntry objectEntry = _getObjectEntry(journalArticle);
 
 		Assert.assertEquals("es_ES", objectEntry.getDefaultLanguageId());
 
@@ -6143,6 +6255,14 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 
 		Assert.assertEquals(
 			titleMap.get(LocaleUtil.US), objectEntry.getTitleValue("es_ES"));
+
+		String statusMessage = backgroundTaskResult.getStatusMessage();
+
+		Assert.assertFalse(
+			statusMessage, statusMessage.contains("[automatic_text] in"));
+		Assert.assertFalse(
+			statusMessage,
+			statusMessage.contains("because the space only supports"));
 	}
 
 	@Test
@@ -6165,8 +6285,13 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 			LocaleUtil.US, RandomTestUtil.randomString()
 		).build();
 
-		ObjectEntry objectEntry = _migrateWithUnavailableDefaultLanguage(
+		JournalArticle journalArticle = _addJournalArticle(
 			contentMap, descriptionMap, titleMap);
+
+		BackgroundTaskResult backgroundTaskResult =
+			_executeWithUnavailableDefaultLanguage();
+
+		ObjectEntry objectEntry = _getObjectEntry(journalArticle);
 
 		Assert.assertEquals("es_ES", objectEntry.getDefaultLanguageId());
 
@@ -6185,6 +6310,53 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 
 		Assert.assertEquals(
 			titleMap.get(LocaleUtil.SPAIN), objectEntry.getTitleValue("es_ES"));
+
+		String statusMessage = backgroundTaskResult.getStatusMessage();
+
+		Assert.assertFalse(
+			statusMessage, statusMessage.contains("[automatic_text] in"));
+		Assert.assertFalse(
+			statusMessage,
+			statusMessage.contains("because the space only supports"));
+	}
+
+	@Test
+	public void testExecuteWithUnavailableDefaultLanguageAndUnavailableTranslation()
+		throws Exception {
+
+		JournalArticle journalArticle = _addJournalArticle(
+			HashMapBuilder.put(
+				LocaleUtil.US, RandomTestUtil.randomString()
+			).build(),
+			HashMapBuilder.put(
+				LocaleUtil.GERMANY, RandomTestUtil.randomString()
+			).build(),
+			HashMapBuilder.put(
+				LocaleUtil.US, RandomTestUtil.randomString()
+			).build());
+
+		BackgroundTaskResult backgroundTaskResult =
+			_executeWithUnavailableDefaultLanguage();
+
+		ObjectEntry objectEntry = _getObjectEntry(journalArticle);
+
+		Assert.assertEquals("es_ES", objectEntry.getDefaultLanguageId());
+
+		Map<String, Serializable> values = objectEntry.getValues();
+
+		Assert.assertTrue(
+			MapUtil.isEmpty((Map<?, ?>)values.get("description_i18n")));
+
+		String statusMessage = backgroundTaskResult.getStatusMessage();
+
+		Assert.assertTrue(
+			statusMessage,
+			statusMessage.contains(
+				StringBundler.concat(
+					"Migrated the entry ",
+					objectEntry.getExternalReferenceCode(),
+					" without description (de_DE) because the space only ",
+					"supports es_ES")));
 	}
 
 	@Test
@@ -6581,6 +6753,22 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 			ServiceContextTestUtil.getServiceContext(groupId));
 	}
 
+	private DDMStructure _addDDMStructure() throws Exception {
+		DDMForm ddmForm = DDMFormTestUtil.createDDMForm(
+			DDMFormTestUtil.createAvailableLocales(
+				LocaleUtil.SPAIN, LocaleUtil.US),
+			LocaleUtil.US);
+
+		ddmForm.addDDMFormField(
+			DDMFormTestUtil.createDDMFormField(
+				"content", "content", DDMFormFieldTypeConstants.TEXT, "string",
+				true, false, false, LocaleUtil.SPAIN, LocaleUtil.US));
+
+		return DDMStructureTestUtil.addStructure(
+			_group.getGroupId(), JournalArticle.class.getName(), ddmForm,
+			LocaleUtil.US);
+	}
+
 	private DepotEntry _addDepotEntry() throws Exception {
 		return _depotEntryLocalService.addDepotEntry(
 			HashMapBuilder.put(
@@ -6688,6 +6876,31 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 			assetCategoryIds, new String[0]);
 
 		return journalArticle;
+	}
+
+	private JournalArticle _addJournalArticle(
+			Map<Locale, String> contentMap, DDMStructure ddmStructure,
+			Map<Locale, String> descriptionMap, Map<Locale, String> titleMap)
+		throws Exception {
+
+		return _journalArticleLocalService.addArticle(
+			null, TestPropsValues.getUserId(), _group.getGroupId(),
+			JournalFolderConstants.DEFAULT_PARENT_FOLDER_ID, titleMap,
+			descriptionMap,
+			DDMStructureTestUtil.getSampleStructuredContent(
+				"content", Collections.singletonList(contentMap),
+				LocaleUtil.toLanguageId(LocaleUtil.US)),
+			ddmStructure.getStructureId(), null,
+			ServiceContextTestUtil.getServiceContext(_group.getGroupId()));
+	}
+
+	private JournalArticle _addJournalArticle(
+			Map<Locale, String> contentMap, Map<Locale, String> descriptionMap,
+			Map<Locale, String> titleMap)
+		throws Exception {
+
+		return _addJournalArticle(
+			contentMap, _addDDMStructure(), descriptionMap, titleMap);
 	}
 
 	private JournalArticle _addJournalArticleWithImage(
@@ -7215,6 +7428,40 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 		}
 	}
 
+	private BackgroundTaskResult _executeWithUnavailableDefaultLanguage()
+		throws Exception {
+
+		Set<Locale> availableLocales = LanguageUtil.getCompanyAvailableLocales(
+			_group.getCompanyId());
+		Locale defaultLocale = LocaleUtil.getDefault();
+		Locale originalDefaultLocale = LocaleThreadLocal.getDefaultLocale();
+		Locale originalSiteDefaultLocale =
+			LocaleThreadLocal.getSiteDefaultLocale();
+
+		try {
+			CompanyTestUtil.resetCompanyLocales(
+				_group.getCompanyId(),
+				Collections.singletonList(LocaleUtil.SPAIN), LocaleUtil.SPAIN);
+
+			LocaleThreadLocal.setDefaultLocale(LocaleUtil.SPAIN);
+			LocaleThreadLocal.setSiteDefaultLocale(LocaleUtil.SPAIN);
+
+			BackgroundTaskResult backgroundTaskResult = _execute(
+				_group.getGroupId(), false);
+
+			_assertSuccessful(backgroundTaskResult);
+
+			return backgroundTaskResult;
+		}
+		finally {
+			LocaleThreadLocal.setDefaultLocale(originalDefaultLocale);
+			LocaleThreadLocal.setSiteDefaultLocale(originalSiteDefaultLocale);
+
+			CompanyTestUtil.resetCompanyLocales(
+				_group.getCompanyId(), availableLocales, defaultLocale);
+		}
+	}
+
 	private long[] _getAssetCategoryIds(JournalArticle journalArticle)
 		throws Exception {
 
@@ -7621,63 +7868,6 @@ public class CMSMigrationBackgroundTaskExecutorTest {
 			).buildString());
 
 		_assetVocabularyLocalService.updateAssetVocabulary(assetVocabulary);
-	}
-
-	private ObjectEntry _migrateWithUnavailableDefaultLanguage(
-			Map<Locale, String> contentMap, Map<Locale, String> descriptionMap,
-			Map<Locale, String> titleMap)
-		throws Exception {
-
-		DDMForm ddmForm = DDMFormTestUtil.createDDMForm(
-			DDMFormTestUtil.createAvailableLocales(
-				LocaleUtil.SPAIN, LocaleUtil.US),
-			LocaleUtil.US);
-
-		ddmForm.addDDMFormField(
-			DDMFormTestUtil.createDDMFormField(
-				"content", "content", DDMFormFieldTypeConstants.TEXT, "string",
-				true, false, false, LocaleUtil.SPAIN, LocaleUtil.US));
-
-		DDMStructure ddmStructure = DDMStructureTestUtil.addStructure(
-			_group.getGroupId(), JournalArticle.class.getName(), ddmForm,
-			LocaleUtil.US);
-
-		JournalArticle journalArticle = _journalArticleLocalService.addArticle(
-			null, TestPropsValues.getUserId(), _group.getGroupId(),
-			JournalFolderConstants.DEFAULT_PARENT_FOLDER_ID, titleMap,
-			descriptionMap,
-			DDMStructureTestUtil.getSampleStructuredContent(
-				"content", Collections.singletonList(contentMap),
-				LocaleUtil.toLanguageId(LocaleUtil.US)),
-			ddmStructure.getStructureId(), null,
-			ServiceContextTestUtil.getServiceContext(_group.getGroupId()));
-
-		Set<Locale> availableLocales = LanguageUtil.getCompanyAvailableLocales(
-			_group.getCompanyId());
-		Locale defaultLocale = LocaleUtil.getDefault();
-		Locale originalDefaultLocale = LocaleThreadLocal.getDefaultLocale();
-		Locale originalSiteDefaultLocale =
-			LocaleThreadLocal.getSiteDefaultLocale();
-
-		try {
-			CompanyTestUtil.resetCompanyLocales(
-				_group.getCompanyId(),
-				Collections.singletonList(LocaleUtil.SPAIN), LocaleUtil.SPAIN);
-
-			LocaleThreadLocal.setDefaultLocale(LocaleUtil.SPAIN);
-			LocaleThreadLocal.setSiteDefaultLocale(LocaleUtil.SPAIN);
-
-			_assertSuccessful(_execute(_group.getGroupId(), false));
-		}
-		finally {
-			LocaleThreadLocal.setDefaultLocale(originalDefaultLocale);
-			LocaleThreadLocal.setSiteDefaultLocale(originalSiteDefaultLocale);
-
-			CompanyTestUtil.resetCompanyLocales(
-				_group.getCompanyId(), availableLocales, defaultLocale);
-		}
-
-		return _getObjectEntry(journalArticle);
 	}
 
 	private ObjectDefinition _publishSiteScopedObjectDefinition(
