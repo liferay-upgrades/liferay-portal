@@ -1,0 +1,39 @@
+/**
+ * SPDX-FileCopyrightText: (c) 2026 Liferay, Inc. https://liferay.com
+ * SPDX-License-Identifier: LGPL-2.1-or-later OR LicenseRef-Liferay-DXP-EULA-2.0.0-2023-06
+ */
+
+package com.liferay.source.formatter.dependencies.upgrade;
+
+import com.liferay.exportimport.kernel.lar.BasePortletDataHandler;
+import com.liferay.exportimport.kernel.lar.PortletDataHandlerControl;
+
+/**
+ * @author Marcos Bernardo Jr.
+ */
+public class LPD_102951 extends BasePortletDataHandler {
+
+	@Override
+	public PortletDataHandlerControl[] getExportPortletDataHandlerControls() {
+		return super.getExportPortletDataHandlerControls();
+	}
+
+	public void method() {
+		getExportConfigurationPortletDataHandlerControls(0, 0, null, 0, false);
+		getExportConfigurationPortletDataHandlerControls(0, 0, null, false);
+		getExportPortletDataHandlerControls();
+		getExportMetadataPortletDataHandlerControls();
+		getImportConfigurationPortletDataHandlerControls(null);
+		getImportConfigurationPortletDataHandlerControls(null, null);
+		getImportPortletDataHandlerControls();
+		getImportMetadataPortletDataHandlerControls();
+		getStagingPortletDataHandlerControls();
+		setExportPortletDataHandlerControls(null);
+		setExportMetadataPortletDataHandlerControls(null);
+		setImportPortletDataHandlerControls(getExportPortletDataHandlerControls());
+		setImportPortletDataHandlerControls(null);
+		setImportMetadataPortletDataHandlerControls(null);
+		setStagingPortletDataHandlerControls(null);
+	}
+
+}
