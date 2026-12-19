@@ -6733,6 +6733,26 @@
 	},
 	{
 		"classNames": [
+			"CPDefinitionLocalService",
+			"CPDefinitionLocalServiceUtil",
+			"CPDefinitionLocalServiceWrapper"
+		],
+		"from": "addOrUpdateCPDefinition(String paramName, long paramName, long paramName, Map<Locale, String> paramName, Map<Locale, String> paramName, Map<Locale, String> paramName, Map<Locale, String> paramName, Map<Locale, String> paramName, Map<Locale, String> paramName, Map<Locale, String> paramName, String paramName, boolean paramName, boolean paramName, boolean paramName, boolean paramName, double paramName, double paramName, double paramName,double paramName, double paramName, long paramName, boolean paramName, boolean paramName, String paramName, boolean paramName, int paramName, int paramName, int paramName, int paramName, int paramName, int paramName, int paramName, int paramName, int paramName, int paramName, boolean paramName, String paramName, boolean paramName, int paramName, String paramName, UnicodeProperties paramName, long paramName, int paramName, ServiceContext paramName)",
+		"issueKey": "LPD-120659",
+		"to": "addOrUpdateCPDefinition(param#0#, param#1#, param#2#, 0, param#20#, false, false, param#23#, param#36#, 0, false, 0, null, null, param#18#, param#5#, param#26#, param#28#, param#29#, param#25#, param#27#, param#31#, param#33#, param#34#, param#30#, param#32#, param#13#, param#17#, param#11#, param#41#, param#8#, param#9#, param#7#, param#3#, param#35#, param#10#, param#24#, param#14#, param#12#, param#15#, param#4#, param#37#, param#38#, param#39#, param#40#, param#21#, param#22#, param#6#, param#19#, param#16#, param#42#, param#43#)"
+	},
+	{
+		"classNames": [
+			"CPDefinitionService",
+			"CPDefinitionServiceUtil",
+			"CPDefinitionServiceWrapper"
+		],
+		"from": "addOrUpdateCPDefinition(String paramName, long paramName, Map<Locale, String> paramName, Map<Locale, String> paramName, Map<Locale, String> paramName, Map<Locale, String> paramName, Map<Locale, String> paramName, Map<Locale, String> paramName, Map<Locale, String> paramName, String paramName, boolean paramName, boolean paramName, boolean paramName, boolean paramName, double paramName, double paramName, double paramName,double paramName, double paramName, long paramName, boolean paramName, boolean paramName, String paramName, boolean paramName, int paramName, int paramName, int paramName, int paramName, int paramName, int paramName, int paramName, int paramName, int paramName, int paramName, boolean paramName, String paramName, boolean paramName, int paramName, String paramName, UnicodeProperties paramName, long paramName, int paramName, ServiceContext paramName)",
+		"issueKey": "LPD-120659",
+		"to": "addOrUpdateCPDefinition(param#0#, param#1#, 0, param#19#, false, false, param#22#, param#35#, 0, false, 0, null, null, param#17#, param#4#, param#25#, param#27#, param#28#, param#24#, param#26#, param#30#, param#32#, param#33#, param#29#, param#31#, param#12#, param#16#, param#10#, param#40#, param#7#, param#8#, param#6#, param#2#, param#34#, param#9#, param#23#, param#13#, param#11#, param#14#, param#3#, param#36#, param#37#, param#38#, param#39#, param#20#, param#21#, param#5#, param#18#, param#15#, param#41#, param#42#)"
+	},
+	{
+		"classNames": [
 			"ArrayUtil",
 			"ListUtil"
 		],
