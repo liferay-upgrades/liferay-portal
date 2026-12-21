@@ -326,6 +326,15 @@ public class OpenCMSMigrationLogsMVCActionCommand extends BaseMVCActionCommand {
 				serviceContext.getScopeGroupId(),
 				objectField.getObjectFieldId(), serviceContext);
 		}
+		catch (Exception exception) {
+			fileEntry =
+				_dlAppLocalService.fetchFileEntryByExternalReferenceCode(
+					serviceContext.getScopeGroupId(), externalReferenceCode);
+
+			if (fileEntry == null) {
+				throw exception;
+			}
+		}
 
 		try {
 			String languageId = LocaleUtil.toLanguageId(locale);
