@@ -6774,6 +6774,23 @@
 		"issueKey": "LPD-121044"
 	},
 	{
+		"classNames": [
+			"WorkflowTaskManager",
+			"WorkflowTaskManagerUtil"
+		],
+		"from": "fetchWorkflowTask(long paramName, long paramName)",
+		"issueKey": "LPD-122613",
+		"to": "fetchWorkflowTask(param#1#)"
+	},
+	{
+		"classNames": [
+			"WorkflowTaskManager"
+		],
+		"from": "getNextTransitionNames(long paramName, long paramName, long paramName)",
+		"issueKey": "LPD-122613",
+		"to": "getNextTransitionNames(param#1#, param#2#)"
+	},
+	{
 		"from": "regex:MultiVMPoolUtil\\s*.\\s*getPortalCache\\(\\s*(?<prefixMethodName>[\\s\\S]*?)\\)",
 		"issueKey": "LPS-153962",
 		"newImports": [
