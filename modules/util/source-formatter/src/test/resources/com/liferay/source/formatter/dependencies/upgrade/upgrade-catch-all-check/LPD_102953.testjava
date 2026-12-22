@@ -1,0 +1,47 @@
+/**
+ * SPDX-FileCopyrightText: (c) 2026 Liferay, Inc. https://liferay.com
+ * SPDX-License-Identifier: LGPL-2.1-or-later OR LicenseRef-Liferay-DXP-EULA-2.0.0-2023-06
+ */
+
+package com.liferay.source.formatter.dependencies.upgrade;
+
+import com.liferay.portal.kernel.exception.ContactNameException;
+import com.liferay.portal.kernel.exception.DuplicateOpenIdException;
+import com.liferay.portal.kernel.exception.EmailAddressException;
+import com.liferay.portal.kernel.exception.NoSuchUserException;
+import com.liferay.portal.kernel.exception.UserSmsException;
+
+/**
+ * @author Renato Cesar Pinheiro
+ */
+public class LPD_102953 {
+
+	public void processFirstTerm(Exception exception) {
+		if (exception instanceof NoSuchUserException) {
+			doSomething();
+		}
+		else if (exception instanceof DuplicateOpenIdException ||
+				 exception instanceof UserSmsException) {
+
+			doSomethingElse();
+		}
+	}
+
+	public void processLastTerm(Exception exception) {
+		if (exception instanceof ContactNameException.MustHaveLastName ||
+			exception instanceof DuplicateOpenIdException) {
+
+			doSomething();
+		}
+	}
+
+	public void processMiddleTerm(Exception exception) {
+		if (exception instanceof ContactNameException ||
+			exception instanceof DuplicateOpenIdException ||
+			exception instanceof EmailAddressException) {
+
+			doSomething();
+		}
+	}
+
+}
