@@ -14,6 +14,7 @@ import {ExpiredAssetsCard} from './components/ExpiredAssetsCard';
 import {FilesCard} from './components/FilesCard';
 import {InventoryAnalysisCard} from './components/InventoryAnalysisCard';
 import {LanguagesDropdown} from './components/LanguagesDropdown';
+import {TopContributorsCard} from './components/TopContributorsCard';
 
 import '../../../../css/dashboard/InventoryDashboard.scss';
 
@@ -97,6 +98,12 @@ function InventoryDashboardContent() {
 			<ClayLayout.Row className="mb-4">
 				<ClayLayout.Col size={12}>
 					<ExpiredAssetsCard />
+				</ClayLayout.Col>
+			</ClayLayout.Row>
+
+			<ClayLayout.Row className="mb-4">
+				<ClayLayout.Col className="mb-3" lg={12} xl={6}>
+					<TopContributorsCard />
 				</ClayLayout.Col>
 			</ClayLayout.Row>
 		</>
