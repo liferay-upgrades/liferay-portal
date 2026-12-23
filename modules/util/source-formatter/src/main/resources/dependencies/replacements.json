@@ -6774,6 +6774,26 @@
 		"issueKey": "LPD-121044"
 	},
 	{
+		"classNames": [
+			"CPDefinitionLocalService",
+			"CPDefinitionLocalServiceUtil",
+			"CPDefinitionLocalServiceWrapper"
+		],
+		"from": "addOrUpdateCPDefinition(String paramName, long paramName, long paramName, long paramName, Map<Locale, String> paramName, Map<Locale, String> paramName, Map<Locale, String> paramName, Map<Locale, String> paramName, Map<Locale, String> paramName, Map<Locale, String> paramName, Map<Locale, String> paramName, String paramName, boolean paramName, boolean paramName, boolean paramName, boolean paramName, double paramName, double paramName, double paramName, double paramName, double paramName, long paramName, boolean paramName, boolean paramName, String paramName, boolean paramName, int paramName, int paramName, int paramName, int paramName, int paramName, int paramName, int paramName, int paramName, int paramName, int paramName, boolean paramName, String paramName, boolean paramName, int paramName, String paramName, UnicodeProperties paramName, long paramName, boolean paramName, int paramName, String paramName, UnicodeProperties paramName, long paramName, int paramName, ServiceContext paramName)",
+		"hasMessage": true,
+		"issueKey": "LPD-122549"
+	},
+	{
+		"classNames": [
+			"CPDefinitionService",
+			"CPDefinitionServiceUtil",
+			"CPDefinitionServiceWrapper"
+		],
+		"from": "addOrUpdateCPDefinition(String paramName, long paramName, long paramName, Map<Locale, String> paramName, Map<Locale, String> paramName, Map<Locale, String> paramName, Map<Locale, String> paramName, Map<Locale, String> paramName, Map<Locale, String> paramName, Map<Locale, String> paramName, String paramName, boolean paramName, boolean paramName, boolean paramName, boolean paramName, double paramName, double paramName, double paramName, double paramName, double paramName, long paramName, boolean paramName, boolean paramName, String paramName, boolean paramName, int paramName, int paramName, int paramName, int paramName, int paramName, int paramName, int paramName, int paramName, int paramName, int paramName, boolean paramName, String paramName, boolean paramName, int paramName, String paramName, UnicodeProperties paramName, long paramName, boolean paramName, int paramName, String paramName, UnicodeProperties paramName, long paramName, int paramName, ServiceContext paramName)",
+		"hasMessage": true,
+		"issueKey": "LPD-122549"
+	},
+	{
 		"from": "regex:MultiVMPoolUtil\\s*.\\s*getPortalCache\\(\\s*(?<prefixMethodName>[\\s\\S]*?)\\)",
 		"issueKey": "LPS-153962",
 		"newImports": [
