@@ -1,3 +1,13 @@
 <liferay-frontend:fieldset-group>
 
 </liferay-frontend:fieldset-group>
+
+<div>
+	<liferay-frontend:fieldset-group markupView="lexicon">
+		<div>
+			<p></p>
+
+			<p></p>
+		</div>
+	</liferay-frontend:fieldset-group>
+</div>
