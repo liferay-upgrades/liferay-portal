@@ -1,0 +1,81 @@
+/**
+ * SPDX-FileCopyrightText: (c) 2026 Liferay, Inc. https://liferay.com
+ * SPDX-License-Identifier: LGPL-2.1-or-later OR LicenseRef-Liferay-DXP-EULA-2.0.0-2023-06
+ */
+
+package com.liferay.source.formatter.dependencies.upgrade;
+
+import com.liferay.portal.test.rule.Inject;
+
+import org.osgi.service.component.annotations.Reference;
+
+/**
+ * @author Marcos Bernardo Jr.
+ */
+public class LPD_102949 {
+
+	public void method() {
+		_queries.booleanQuery();
+		_queries.boosting(null, null);
+		_queries.commonTerms(null, null);
+		_queries.constantScore(null);
+		_queries.dateRangeTerm(null, false, false, null, null);
+		_queries.disMax();
+		_queries.documentIdentifier(null, null, null);
+		_queries.exists(null);
+		_queries.functionScore(null);
+		_queries.fuzzy(null, null);
+		_queries.geoBoundingBox(null, null, null);
+		_queries.geoDistance(null, null, null);
+		_queries.geoDistanceRange(null, false, false, null, null, null);
+		_queries.geoPolygon(null);
+		_queries.geoShape(null, null);
+		_queries.ids();
+		_queries.match(null, null);
+		_queries.matchAll();
+		_queries.matchPhrase(null, null);
+		_queries.matchPhrasePrefix(null, null);
+		_queries.moreLikeThis(null);
+		_queries.multiMatch(null, null);
+		_queries.nested(null, null);
+		_queries.percolate(null, null);
+		_queries.prefix(null, null);
+		_queries.rangeTerm(null, false, false);
+		_queries.regex(null, null);
+		_queries.script(null);
+		_queries.simpleString(null);
+		_queries.string(null);
+		_queries.term(null, null);
+		_queries.terms(null);
+		_queries.termsSet(null, null);
+		_queries.wildcard(null, null);
+		_queries.wrapper(null);
+	}
+
+	public void method(
+		File file, Pattern pattern, Queries queries, String string) {
+
+		file.exists();
+		pattern.matcher(null);
+		queries.term(null, null);
+		string.matches(null);
+	}
+
+	public void methodWithInjectedQueries() {
+		_injectedQueries.term(null, null);
+	}
+
+	public void methodWithProtectedQueries() {
+		protectedQueries.term(null, null);
+	}
+
+	@Reference
+	protected Queries protectedQueries;
+
+	@Inject
+	private static Queries _injectedQueries;
+
+	@Reference
+	private Queries _queries;
+
+}
