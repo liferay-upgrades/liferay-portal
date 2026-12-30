@@ -5,14 +5,27 @@
 
 package com.liferay.source.formatter.dependencies.upgrade;
 
+import org.osgi.service.component.annotations.Reference;
+
 /**
  * @author Kyle Miho
  */
 public class LPS_191840 {
 
 	public void method(Indexer indexer) {
+		Indexer indexer1 = IndexerRegistryUtil.getIndexer(
+			BugIndexerPortlet.class);
+		Indexer indexer2 = IndexerRegistryUtil.nullSafeGetIndexer(
+			BugIndexerPortlet.class);
+		Indexer indexer3 = _indexerRegistry.getIndexer(BugIndexerPortlet.class);
+		Indexer indexer4 = _indexerRegistry.nullSafeGetIndexer(
+			BugIndexerPortlet.class);
+
 		Map<Indexer, Indexer> indexerRequests = new LinkedHashMap<>();
 		List<Indexer> indexers = portlet.getIndexerInstances();
 	}
+
+	@Reference
+	private IndexerRegistry _indexerRegistry;
 
 }
