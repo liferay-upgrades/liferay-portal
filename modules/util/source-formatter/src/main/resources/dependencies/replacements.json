@@ -6814,6 +6814,29 @@
 		"to": "hasFile(param#0#, param#1#, param#2#, Store.VERSION_DEFAULT)"
 	},
 	{
+		"classNames": [
+			"CommerceInventoryWarehouseLocalService",
+			"CommerceInventoryWarehouseLocalServiceUtil",
+			"CommerceInventoryWarehouseLocalServiceWrapper",
+			"CommerceInventoryWarehouseService",
+			"CommerceInventoryWarehouseServiceUtil",
+			"CommerceInventoryWarehouseServiceWrapper"
+		],
+		"from": "fetchCommerceInventoryWarehouseByExternalReferenceCode(long paramName, String paramName)",
+		"issueKey": "LPD-124563",
+		"to": "fetchCommerceInventoryWarehouseByExternalReferenceCode(param#1#, param#0#)"
+	},
+	{
+		"classNames": [
+			"CommerceInventoryWarehouseLocalService",
+			"CommerceInventoryWarehouseLocalServiceUtil",
+			"CommerceInventoryWarehouseLocalServiceWrapper"
+		],
+		"from": "getCommerceInventoryWarehouseByExternalReferenceCode(long paramName, String paramName)",
+		"issueKey": "LPD-124563",
+		"to": "getCommerceInventoryWarehouseByExternalReferenceCode(param#1#, param#0#)"
+	},
+	{
 		"from": "regex:MultiVMPoolUtil\\s*.\\s*getPortalCache\\(\\s*(?<prefixMethodName>[\\s\\S]*?)\\)",
 		"issueKey": "LPS-153962",
 		"newImports": [

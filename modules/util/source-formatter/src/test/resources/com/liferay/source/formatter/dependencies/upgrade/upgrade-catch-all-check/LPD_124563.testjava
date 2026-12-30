@@ -1,0 +1,68 @@
+/**
+ * SPDX-FileCopyrightText: (c) 2026 Liferay, Inc. https://liferay.com
+ * SPDX-License-Identifier: LGPL-2.1-or-later OR LicenseRef-Liferay-DXP-EULA-2.0.0-2023-06
+ */
+
+package com.liferay.source.formatter.dependencies.upgrade;
+
+import org.osgi.service.component.annotations.Reference;
+
+/**
+ * @author Samara Xavier
+ */
+public class LPD_124563 {
+
+	public void method(long companyId, String externalReferenceCode) {
+		CommerceInventoryWarehouseLocalServiceUtil.
+			fetchCommerceInventoryWarehouseByExternalReferenceCode(
+				123, externalReferenceCode);
+		CommerceInventoryWarehouseLocalServiceUtil.
+			fetchCommerceInventoryWarehouseByExternalReferenceCode(
+				companyId, externalReferenceCode);
+		CommerceInventoryWarehouseServiceUtil.
+			fetchCommerceInventoryWarehouseByExternalReferenceCode(
+				companyId, externalReferenceCode);
+		_commerceInventoryWarehouseLocalService.
+			fetchCommerceInventoryWarehouseByExternalReferenceCode(
+				companyId, externalReferenceCode);
+		_commerceInventoryWarehouseLocalServiceWrapper.
+			fetchCommerceInventoryWarehouseByExternalReferenceCode(
+				companyId, externalReferenceCode);
+		_commerceInventoryWarehouseService.
+			fetchCommerceInventoryWarehouseByExternalReferenceCode(
+				companyId, externalReferenceCode);
+		_commerceInventoryWarehouseServiceWrapper.
+			fetchCommerceInventoryWarehouseByExternalReferenceCode(
+				companyId, externalReferenceCode);
+
+		CommerceInventoryWarehouseLocalServiceUtil.
+			getCommerceInventoryWarehouseByExternalReferenceCode(
+				123, externalReferenceCode);
+		CommerceInventoryWarehouseLocalServiceUtil.
+			getCommerceInventoryWarehouseByExternalReferenceCode(
+				companyId, externalReferenceCode);
+		_commerceInventoryWarehouseLocalService.
+			getCommerceInventoryWarehouseByExternalReferenceCode(
+				companyId, externalReferenceCode);
+		_commerceInventoryWarehouseLocalServiceWrapper.
+			getCommerceInventoryWarehouseByExternalReferenceCode(
+				companyId, externalReferenceCode);
+	}
+
+	@Reference
+	private CommerceInventoryWarehouseLocalService
+		_commerceInventoryWarehouseLocalService;
+
+	@Reference
+	private CommerceInventoryWarehouseLocalServiceWrapper
+		_commerceInventoryWarehouseLocalServiceWrapper;
+
+	@Reference
+	private CommerceInventoryWarehouseService
+		_commerceInventoryWarehouseService;
+
+	@Reference
+	private CommerceInventoryWarehouseServiceWrapper
+		_commerceInventoryWarehouseServiceWrapper;
+
+}
