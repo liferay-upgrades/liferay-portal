@@ -6814,6 +6814,29 @@
 		"to": "hasFile(param#0#, param#1#, param#2#, Store.VERSION_DEFAULT)"
 	},
 	{
+		"classNames": [
+			"CommercePriceListLocalService",
+			"CommercePriceListLocalServiceUtil",
+			"CommercePriceListLocalServiceWrapper",
+			"CommercePriceListService",
+			"CommercePriceListServiceUtil",
+			"CommercePriceListServiceWrapper"
+		],
+		"from": "fetchCommercePriceListByExternalReferenceCode(long paramName, String paramName)",
+		"issueKey": "LPD-124569",
+		"to": "fetchCommercePriceListByExternalReferenceCode(param#1#, param#0#)"
+	},
+	{
+		"classNames": [
+			"CommercePriceListLocalService",
+			"CommercePriceListLocalServiceUtil",
+			"CommercePriceListLocalServiceWrapper"
+		],
+		"from": "getCommercePriceListByExternalReferenceCode(long paramName, String paramName)",
+		"issueKey": "LPD-124569",
+		"to": "getCommercePriceListByExternalReferenceCode(param#1#, param#0#)"
+	},
+	{
 		"from": "regex:MultiVMPoolUtil\\s*.\\s*getPortalCache\\(\\s*(?<prefixMethodName>[\\s\\S]*?)\\)",
 		"issueKey": "LPS-153962",
 		"newImports": [

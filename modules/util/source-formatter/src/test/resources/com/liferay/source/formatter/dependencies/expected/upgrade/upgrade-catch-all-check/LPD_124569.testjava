@@ -1,0 +1,47 @@
+/**
+ * SPDX-FileCopyrightText: (c) 2026 Liferay, Inc. https://liferay.com
+ * SPDX-License-Identifier: LGPL-2.1-or-later OR LicenseRef-Liferay-DXP-EULA-2.0.0-2023-06
+ */
+
+package com.liferay.source.formatter.dependencies.upgrade;
+
+import org.osgi.service.component.annotations.Reference;
+
+/**
+ * @author Samara Xavier
+ */
+public class LPD_124569 {
+
+	public void method(long companyId, String externalReferenceCode) {
+		CommercePriceListLocalServiceUtil.
+			fetchCommercePriceListByExternalReferenceCode(
+				123, externalReferenceCode);
+		CommercePriceListLocalServiceUtil.fetchCommercePriceListByExternalReferenceCode(externalReferenceCode, companyId);
+		CommercePriceListServiceUtil.fetchCommercePriceListByExternalReferenceCode(externalReferenceCode, companyId);
+		_commercePriceListLocalService.fetchCommercePriceListByExternalReferenceCode(externalReferenceCode, companyId);
+		_commercePriceListLocalServiceWrapper.fetchCommercePriceListByExternalReferenceCode(externalReferenceCode, companyId);
+		_commercePriceListService.fetchCommercePriceListByExternalReferenceCode(externalReferenceCode, companyId);
+		_commercePriceListServiceWrapper.fetchCommercePriceListByExternalReferenceCode(externalReferenceCode, companyId);
+
+		CommercePriceListLocalServiceUtil.
+			getCommercePriceListByExternalReferenceCode(
+				123, externalReferenceCode);
+		CommercePriceListLocalServiceUtil.getCommercePriceListByExternalReferenceCode(externalReferenceCode, companyId);
+		_commercePriceListLocalService.getCommercePriceListByExternalReferenceCode(externalReferenceCode, companyId);
+		_commercePriceListLocalServiceWrapper.getCommercePriceListByExternalReferenceCode(externalReferenceCode, companyId);
+	}
+
+	@Reference
+	private CommercePriceListLocalService _commercePriceListLocalService;
+
+	@Reference
+	private CommercePriceListLocalServiceWrapper
+		_commercePriceListLocalServiceWrapper;
+
+	@Reference
+	private CommercePriceListService _commercePriceListService;
+
+	@Reference
+	private CommercePriceListServiceWrapper _commercePriceListServiceWrapper;
+
+}

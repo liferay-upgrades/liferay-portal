@@ -1,0 +1,64 @@
+/**
+ * SPDX-FileCopyrightText: (c) 2026 Liferay, Inc. https://liferay.com
+ * SPDX-License-Identifier: LGPL-2.1-or-later OR LicenseRef-Liferay-DXP-EULA-2.0.0-2023-06
+ */
+
+package com.liferay.source.formatter.dependencies.upgrade;
+
+import org.osgi.service.component.annotations.Reference;
+
+/**
+ * @author Samara Xavier
+ */
+public class LPD_124569 {
+
+	public void method(long companyId, String externalReferenceCode) {
+		CommercePriceListLocalServiceUtil.
+			fetchCommercePriceListByExternalReferenceCode(
+				123, externalReferenceCode);
+		CommercePriceListLocalServiceUtil.
+			fetchCommercePriceListByExternalReferenceCode(
+				companyId, externalReferenceCode);
+		CommercePriceListServiceUtil.
+			fetchCommercePriceListByExternalReferenceCode(
+				companyId, externalReferenceCode);
+		_commercePriceListLocalService.
+			fetchCommercePriceListByExternalReferenceCode(
+				companyId, externalReferenceCode);
+		_commercePriceListLocalServiceWrapper.
+			fetchCommercePriceListByExternalReferenceCode(
+				companyId, externalReferenceCode);
+		_commercePriceListService.fetchCommercePriceListByExternalReferenceCode(
+			companyId, externalReferenceCode);
+		_commercePriceListServiceWrapper.
+			fetchCommercePriceListByExternalReferenceCode(
+				companyId, externalReferenceCode);
+
+		CommercePriceListLocalServiceUtil.
+			getCommercePriceListByExternalReferenceCode(
+				123, externalReferenceCode);
+		CommercePriceListLocalServiceUtil.
+			getCommercePriceListByExternalReferenceCode(
+				companyId, externalReferenceCode);
+		_commercePriceListLocalService.
+			getCommercePriceListByExternalReferenceCode(
+				companyId, externalReferenceCode);
+		_commercePriceListLocalServiceWrapper.
+			getCommercePriceListByExternalReferenceCode(
+				companyId, externalReferenceCode);
+	}
+
+	@Reference
+	private CommercePriceListLocalService _commercePriceListLocalService;
+
+	@Reference
+	private CommercePriceListLocalServiceWrapper
+		_commercePriceListLocalServiceWrapper;
+
+	@Reference
+	private CommercePriceListService _commercePriceListService;
+
+	@Reference
+	private CommercePriceListServiceWrapper _commercePriceListServiceWrapper;
+
+}
