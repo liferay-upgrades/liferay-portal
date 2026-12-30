@@ -247,19 +247,10 @@ public class JavaClassParser {
 				return null;
 			}
 
-			DetailAST lastChildDetailAST = objBlockDetailAST.getLastChild();
+			DetailAST lastChildDetailAST = objBlockDetailAST.findFirstToken(
+				TokenTypes.RCURLY);
 
 			if (lastChildDetailAST == null) {
-				return null;
-			}
-
-			if (lastChildDetailAST.getType() ==
-					TokenTypes.SINGLE_LINE_COMMENT) {
-
-				lastChildDetailAST = lastChildDetailAST.getPreviousSibling();
-			}
-
-			if (lastChildDetailAST.getType() != TokenTypes.RCURLY) {
 				return null;
 			}
 
