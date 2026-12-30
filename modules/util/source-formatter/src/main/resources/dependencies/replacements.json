@@ -6716,6 +6716,18 @@
 	},
 	{
 		"classNames": [
+			"DLStore",
+			"DLStoreUtil"
+		],
+		"from": "addFile(long paramName, long paramName, String paramName, InputStream paramName)",
+		"issueKey": "LPD-120779",
+		"newImports": [
+			"com.liferay.document.library.kernel.store.DLStoreRequest"
+		],
+		"to": "addFile(DLStoreRequest.builder(param#0#, param#1#, param#2#).validateFileExtension(true).build(), param#3#)"
+	},
+	{
+		"classNames": [
 			"UserLocalService",
 			"UserLocalServiceUtil",
 			"UserLocalServiceWrapper"
