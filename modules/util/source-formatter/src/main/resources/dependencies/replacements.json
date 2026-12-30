@@ -6814,6 +6814,19 @@
 		"to": "hasFile(param#0#, param#1#, param#2#, Store.VERSION_DEFAULT)"
 	},
 	{
+		"classNames": [
+			"CommerceInventoryReplenishmentItemLocalService",
+			"CommerceInventoryReplenishmentItemLocalServiceUtil",
+			"CommerceInventoryReplenishmentItemLocalServiceWrapper",
+			"CommerceInventoryReplenishmentItemService",
+			"CommerceInventoryReplenishmentItemServiceUtil",
+			"CommerceInventoryReplenishmentItemServiceWrapper"
+		],
+		"from": "fetchCommerceInventoryReplenishmentItemByExternalReferenceCode(long paramName, String paramName)",
+		"issueKey": "LPD-124475",
+		"to": "fetchCommerceInventoryReplenishmentItemByExternalReferenceCode(param#1#, param#0#)"
+	},
+	{
 		"from": "regex:MultiVMPoolUtil\\s*.\\s*getPortalCache\\(\\s*(?<prefixMethodName>[\\s\\S]*?)\\)",
 		"issueKey": "LPS-153962",
 		"newImports": [

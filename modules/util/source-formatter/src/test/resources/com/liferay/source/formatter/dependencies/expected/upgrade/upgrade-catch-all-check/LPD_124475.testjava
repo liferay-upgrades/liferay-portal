@@ -1,0 +1,43 @@
+/**
+ * SPDX-FileCopyrightText: (c) 2026 Liferay, Inc. https://liferay.com
+ * SPDX-License-Identifier: LGPL-2.1-or-later OR LicenseRef-Liferay-DXP-EULA-2.0.0-2023-06
+ */
+
+package com.liferay.source.formatter.dependencies.upgrade;
+
+import org.osgi.service.component.annotations.Reference;
+
+/**
+ * @author Érico Chen
+ */
+public class LPD_124475 {
+
+	public void method(long companyId, String externalReferenceCode) {
+		CommerceInventoryReplenishmentItemLocalServiceUtil.
+			fetchCommerceInventoryReplenishmentItemByExternalReferenceCode(
+				123, externalReferenceCode);
+		CommerceInventoryReplenishmentItemLocalServiceUtil.fetchCommerceInventoryReplenishmentItemByExternalReferenceCode(externalReferenceCode, companyId);
+		CommerceInventoryReplenishmentItemServiceUtil.fetchCommerceInventoryReplenishmentItemByExternalReferenceCode(externalReferenceCode, companyId);
+		_commerceInventoryReplenishmentItemLocalService.fetchCommerceInventoryReplenishmentItemByExternalReferenceCode(externalReferenceCode, companyId);
+		_commerceInventoryReplenishmentItemLocalServiceWrapper.fetchCommerceInventoryReplenishmentItemByExternalReferenceCode(externalReferenceCode, companyId);
+		_commerceInventoryReplenishmentItemService.fetchCommerceInventoryReplenishmentItemByExternalReferenceCode(externalReferenceCode, companyId);
+		_commerceInventoryReplenishmentItemServiceWrapper.fetchCommerceInventoryReplenishmentItemByExternalReferenceCode(externalReferenceCode, companyId);
+	}
+
+	@Reference
+	private CommerceInventoryReplenishmentItemLocalService
+		_commerceInventoryReplenishmentItemLocalService;
+
+	@Reference
+	private CommerceInventoryReplenishmentItemLocalServiceWrapper
+		_commerceInventoryReplenishmentItemLocalServiceWrapper;
+
+	@Reference
+	private CommerceInventoryReplenishmentItemService
+		_commerceInventoryReplenishmentItemService;
+
+	@Reference
+	private CommerceInventoryReplenishmentItemServiceWrapper
+		_commerceInventoryReplenishmentItemServiceWrapper;
+
+}
