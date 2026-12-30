@@ -6814,6 +6814,23 @@
 		"to": "hasFile(param#0#, param#1#, param#2#, Store.VERSION_DEFAULT)"
 	},
 	{
+		"classNames": [
+			"WorkflowDefinitionManager",
+			"WorkflowDefinitionManagerUtil"
+		],
+		"from": "deployWorkflowDefinition(long paramName, long paramName, String paramName, String paramName, byte[] paramName)",
+		"issueKey": "LPD-123680",
+		"to": "deployWorkflowDefinition(null, param#0#, param#1#, param#2#, param#3#, param#4#)"
+	},
+	{
+		"classNames": [
+			"WorkflowDefinitionManager"
+		],
+		"from": "deployWorkflowDefinition(long paramName, long paramName, String paramName, String paramName, String paramName, byte[] paramName)",
+		"issueKey": "LPD-123680",
+		"to": "deployWorkflowDefinition(null, param#0#, param#1#, param#2#, param#3#, param#4#, param#5#)"
+	},
+	{
 		"from": "regex:MultiVMPoolUtil\\s*.\\s*getPortalCache\\(\\s*(?<prefixMethodName>[\\s\\S]*?)\\)",
 		"issueKey": "LPS-153962",
 		"newImports": [

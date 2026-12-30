@@ -1,0 +1,35 @@
+/**
+ * SPDX-FileCopyrightText: (c) 2026 Liferay, Inc. https://liferay.com
+ * SPDX-License-Identifier: LGPL-2.1-or-later OR LicenseRef-Liferay-DXP-EULA-2.0.0-2023-06
+ */
+
+package com.liferay.source.formatter.dependencies.upgrade;
+
+import org.osgi.service.component.annotations.Reference;
+
+/**
+ * @author Rafael Sampaio e Silva
+ */
+public class LPD_123680 {
+
+	public void method(
+		long companyId, long userId, String title, String name, String scope,
+		byte[] bytes) {
+
+		WorkflowDefinitionManagerUtil.deployWorkflowDefinition(
+			companyId, userId, title, name, bytes);
+		_workflowDefinitionManager.deployWorkflowDefinition(
+			123, userId, title, name, bytes);
+		_workflowDefinitionManager.deployWorkflowDefinition(
+			companyId, userId, title, name, bytes);
+
+		_workflowDefinitionManager.deployWorkflowDefinition(
+			123, userId, title, name, scope, bytes);
+		_workflowDefinitionManager.deployWorkflowDefinition(
+			companyId, userId, title, name, scope, bytes);
+	}
+
+	@Reference
+	private WorkflowDefinitionManager _workflowDefinitionManager;
+
+}
