@@ -6814,6 +6814,26 @@
 		"to": "hasFile(param#0#, param#1#, param#2#, Store.VERSION_DEFAULT)"
 	},
 	{
+		"classNames": [
+			"SamlSpIdpConnectionLocalService",
+			"SamlSpIdpConnectionLocalServiceUtil",
+			"SamlSpIdpConnectionLocalServiceWrapper"
+		],
+		"from": "updateSamlSpIdpConnection(long paramName, String paramName, boolean paramName, long paramName, boolean paramName, boolean paramName, boolean paramName, String paramName, InputStream paramName, String paramName, String paramName, boolean paramName, boolean paramName, String paramName, ServiceContext paramName)",
+		"hasMessage": true,
+		"issueKey": "LPD-122801"
+	},
+	{
+		"classNames": [
+			"SamlSpIdpConnectionLocalService",
+			"SamlSpIdpConnectionLocalServiceUtil",
+			"SamlSpIdpConnectionLocalServiceWrapper"
+		],
+		"from": "updateSamlSpIdpConnection(long paramName, String paramName, boolean paramName, long paramName, boolean paramName, boolean paramName, boolean paramName, String paramName, InputStream paramName, String paramName, String paramName, boolean paramName, String paramName, ServiceContext paramName)",
+		"hasMessage": true,
+		"issueKey": "LPD-122801"
+	},
+	{
 		"from": "regex:MultiVMPoolUtil\\s*.\\s*getPortalCache\\(\\s*(?<prefixMethodName>[\\s\\S]*?)\\)",
 		"issueKey": "LPS-153962",
 		"newImports": [

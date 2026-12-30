@@ -1,0 +1,82 @@
+/**
+ * SPDX-FileCopyrightText: (c) 2026 Liferay, Inc. https://liferay.com
+ * SPDX-License-Identifier: LGPL-2.1-or-later OR LicenseRef-Liferay-DXP-EULA-2.0.0-2023-06
+ */
+
+package com.liferay.source.formatter.dependencies.upgrade;
+
+import org.osgi.service.component.annotations.Reference;
+
+/**
+ * @author Samara Xavier
+ */
+public class LPD_122801 {
+
+	public void method(
+		long samlSpIdpConnectionId, String samlIdpEntityId,
+		boolean assertionSignatureRequired, long clockSkew, boolean enabled,
+		boolean forceAuthn, boolean ldapImportEnabled, String metadataUrl,
+		InputStream metadataXmlInputStream, String name, String nameIdFormat,
+		boolean signAuthnRequest, boolean unknownUsersAreStrangers,
+		String userAttributeMappings, ServiceContext serviceContext) {
+
+		SamlSpIdpConnectionLocalServiceUtil.updateSamlSpIdpConnection(
+			123, samlIdpEntityId, assertionSignatureRequired, clockSkew,
+			enabled, forceAuthn, ldapImportEnabled, metadataUrl,
+			metadataXmlInputStream, name, nameIdFormat, signAuthnRequest,
+			unknownUsersAreStrangers, userAttributeMappings, serviceContext);
+		SamlSpIdpConnectionLocalServiceUtil.updateSamlSpIdpConnection(
+			samlSpIdpConnectionId, samlIdpEntityId, assertionSignatureRequired,
+			clockSkew, enabled, forceAuthn, ldapImportEnabled, metadataUrl,
+			metadataXmlInputStream, name, nameIdFormat, signAuthnRequest,
+			unknownUsersAreStrangers, userAttributeMappings, serviceContext);
+		_samlSpIdpConnectionLocalService.updateSamlSpIdpConnection(
+			samlSpIdpConnectionId, samlIdpEntityId, assertionSignatureRequired,
+			clockSkew, enabled, forceAuthn, ldapImportEnabled, metadataUrl,
+			metadataXmlInputStream, name, nameIdFormat, signAuthnRequest,
+			unknownUsersAreStrangers, userAttributeMappings, serviceContext);
+		_samlSpIdpConnectionLocalServiceWrapper.updateSamlSpIdpConnection(
+			samlSpIdpConnectionId, samlIdpEntityId, assertionSignatureRequired,
+			clockSkew, enabled, forceAuthn, ldapImportEnabled, metadataUrl,
+			metadataXmlInputStream, name, nameIdFormat, signAuthnRequest,
+			unknownUsersAreStrangers, userAttributeMappings, serviceContext);
+	}
+
+	public void method(
+		long samlSpIdpConnectionId, String samlIdpEntityId,
+		boolean assertionSignatureRequired, long clockSkew, boolean enabled,
+		boolean forceAuthn, boolean ldapImportEnabled, String metadataUrl,
+		InputStream metadataXmlInputStream, String name, String nameIdFormat,
+		boolean signAuthnRequest, String userAttributeMappings,
+		ServiceContext serviceContext) {
+
+		SamlSpIdpConnectionLocalServiceUtil.updateSamlSpIdpConnection(
+			123, samlIdpEntityId, assertionSignatureRequired, clockSkew,
+			enabled, forceAuthn, ldapImportEnabled, metadataUrl,
+			metadataXmlInputStream, name, nameIdFormat, signAuthnRequest,
+			userAttributeMappings, serviceContext);
+		SamlSpIdpConnectionLocalServiceUtil.updateSamlSpIdpConnection(
+			samlSpIdpConnectionId, samlIdpEntityId, assertionSignatureRequired,
+			clockSkew, enabled, forceAuthn, ldapImportEnabled, metadataUrl,
+			metadataXmlInputStream, name, nameIdFormat, signAuthnRequest,
+			userAttributeMappings, serviceContext);
+		_samlSpIdpConnectionLocalService.updateSamlSpIdpConnection(
+			samlSpIdpConnectionId, samlIdpEntityId, assertionSignatureRequired,
+			clockSkew, enabled, forceAuthn, ldapImportEnabled, metadataUrl,
+			metadataXmlInputStream, name, nameIdFormat, signAuthnRequest,
+			userAttributeMappings, serviceContext);
+		_samlSpIdpConnectionLocalServiceWrapper.updateSamlSpIdpConnection(
+			samlSpIdpConnectionId, samlIdpEntityId, assertionSignatureRequired,
+			clockSkew, enabled, forceAuthn, ldapImportEnabled, metadataUrl,
+			metadataXmlInputStream, name, nameIdFormat, signAuthnRequest,
+			userAttributeMappings, serviceContext);
+	}
+
+	@Reference
+	private SamlSpIdpConnectionLocalService _samlSpIdpConnectionLocalService;
+
+	@Reference
+	private SamlSpIdpConnectionLocalServiceWrapper
+		_samlSpIdpConnectionLocalServiceWrapper;
+
+}
