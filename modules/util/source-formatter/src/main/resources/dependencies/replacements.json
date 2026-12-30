@@ -6814,6 +6814,16 @@
 		"to": "hasFile(param#0#, param#1#, param#2#, Store.VERSION_DEFAULT)"
 	},
 	{
+		"classNames": [
+			"CommercePriceEntryLocalService",
+			"CommercePriceEntryLocalServiceUtil",
+			"CommercePriceEntryLocalServiceWrapper"
+		],
+		"from": "getCommercePriceEntryByExternalReferenceCode(long paramName, String paramName)",
+		"issueKey": "LPD-124576",
+		"to": "getCommercePriceEntryByExternalReferenceCode(param#1#, param#0#)"
+	},
+	{
 		"from": "regex:MultiVMPoolUtil\\s*.\\s*getPortalCache\\(\\s*(?<prefixMethodName>[\\s\\S]*?)\\)",
 		"issueKey": "LPS-153962",
 		"newImports": [
