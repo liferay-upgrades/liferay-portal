@@ -1,0 +1,46 @@
+/**
+ * SPDX-FileCopyrightText: (c) 2026 Liferay, Inc. https://liferay.com
+ * SPDX-License-Identifier: LGPL-2.1-or-later OR LicenseRef-Liferay-DXP-EULA-2.0.0-2023-06
+ */
+
+package com.liferay.source.formatter.dependencies.upgrade;
+
+/**
+ * @author Renato Cesar Pinheiro
+ */
+public class LPD_102953 {
+
+	public void method(Exception exception) {
+		if (exception instanceof DuplicateOpenIdException ||
+			exception instanceof ContactNameException) {
+
+			doSomething();
+		}
+
+		if (exception instanceof ContactNameException ||
+			exception instanceof DuplicateOpenIdException) {
+
+			doSomething();
+		}
+
+		if (exception instanceof ContactNameException ||
+			exception instanceof DuplicateOpenIdException ||
+			exception instanceof EmailAddressException) {
+
+			doSomething();
+		}
+
+		if (enabled && exception instanceof DuplicateOpenIdException ||
+			exception instanceof ContactNameException) {
+
+			doSomething();
+		}
+
+		if (exception instanceof ContactNameException ||
+			exception instanceof DuplicateOpenIdException && enabled) {
+
+			doSomething();
+		}
+	}
+
+}
