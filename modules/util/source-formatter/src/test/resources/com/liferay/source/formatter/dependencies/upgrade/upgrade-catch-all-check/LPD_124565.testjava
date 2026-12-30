@@ -1,0 +1,68 @@
+/**
+ * SPDX-FileCopyrightText: (c) 2026 Liferay, Inc. https://liferay.com
+ * SPDX-License-Identifier: LGPL-2.1-or-later OR LicenseRef-Liferay-DXP-EULA-2.0.0-2023-06
+ */
+
+package com.liferay.source.formatter.dependencies.upgrade;
+
+import org.osgi.service.component.annotations.Reference;
+
+/**
+ * @author Igor Andrade
+ */
+public class LPD_124565 {
+
+	public void method(long companyId, String externalReferenceCode) {
+		CommerceInventoryWarehouseItemLocalServiceUtil.
+			fetchCommerceInventoryWarehouseItemByExternalReferenceCode(
+				123, externalReferenceCode);
+		CommerceInventoryWarehouseItemLocalServiceUtil.
+			fetchCommerceInventoryWarehouseItemByExternalReferenceCode(
+				companyId, externalReferenceCode);
+		CommerceInventoryWarehouseItemServiceUtil.
+			fetchCommerceInventoryWarehouseItemByExternalReferenceCode(
+				companyId, externalReferenceCode);
+		_commerceInventoryWarehouseItemLocalService.
+			fetchCommerceInventoryWarehouseItemByExternalReferenceCode(
+				companyId, externalReferenceCode);
+		_commerceInventoryWarehouseItemLocalServiceWrapper.
+			fetchCommerceInventoryWarehouseItemByExternalReferenceCode(
+				companyId, externalReferenceCode);
+		_commerceInventoryWarehouseItemService.
+			fetchCommerceInventoryWarehouseItemByExternalReferenceCode(
+				companyId, externalReferenceCode);
+		_commerceInventoryWarehouseItemServiceWrapper.
+			fetchCommerceInventoryWarehouseItemByExternalReferenceCode(
+				companyId, externalReferenceCode);
+
+		CommerceInventoryWarehouseItemLocalServiceUtil.
+			getCommerceInventoryWarehouseItemByExternalReferenceCode(
+				123, externalReferenceCode);
+		CommerceInventoryWarehouseItemLocalServiceUtil.
+			getCommerceInventoryWarehouseItemByExternalReferenceCode(
+				companyId, externalReferenceCode);
+		_commerceInventoryWarehouseItemLocalService.
+			getCommerceInventoryWarehouseItemByExternalReferenceCode(
+				companyId, externalReferenceCode);
+		_commerceInventoryWarehouseItemLocalServiceWrapper.
+			getCommerceInventoryWarehouseItemByExternalReferenceCode(
+				companyId, externalReferenceCode);
+	}
+
+	@Reference
+	private CommerceInventoryWarehouseItemLocalService
+		_commerceInventoryWarehouseItemLocalService;
+
+	@Reference
+	private CommerceInventoryWarehouseItemLocalServiceWrapper
+		_commerceInventoryWarehouseItemLocalServiceWrapper;
+
+	@Reference
+	private CommerceInventoryWarehouseItemService
+		_commerceInventoryWarehouseItemService;
+
+	@Reference
+	private CommerceInventoryWarehouseItemServiceWrapper
+		_commerceInventoryWarehouseItemServiceWrapper;
+
+}
